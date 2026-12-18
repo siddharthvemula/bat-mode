@@ -108,3 +108,15 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
   60 Hz (about 0.55 m/s). A slow swipe passes through zero radial velocity at each speaker, spends more than 100 ms in that dead zone,
   and gets split into two episodes. 4096 stays the default; 2048 is supported for users who prefer faster updates and
   make fast gestures.
+
+## Phase 5: auto-calibration
+- **First Start runs a quick sweep** (17.5-20.5 kHz in 500 Hz steps, 0.6 s each, then 0.6 s per speaker for the stereo
+  pair, about 6 s total) using the same `runSweep` / `chooseCarriers` code as the hardware test page. The full test page
+  sweep (17-21 kHz, 1 s per step) also saves a calibration, so either one works.
+- **A saved calibration is reused only if** it was made at the same sample rate, it found a working carrier, and it is
+  less than 60 days old. An "unsupported" result is never cached, so the next Start retries (the volume might have been muted).
+- **Unsupported hardware** shows the reasons (no tone reached the mic / only faint tones / low sample rate / mic
+  processing) plus a "try anyway with default tones" escape hatch, because the thresholds are untested guesses.
+- **Detection is paused during the sweep** (the sweep tones would otherwise look like huge motion), and the reference
+  spectrum is relearned when sensing starts.
+- A "Recalibrate" button forces a new sweep (e.g. after moving to a different room or plugging in speakers).

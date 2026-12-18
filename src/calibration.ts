@@ -16,7 +16,7 @@
 import type { FrameSource, ToneMode } from './audio/types';
 import { median, locateCarrierBin, noiseFloor, FeatureExtractor, type FeatureOptions } from './dsp/features';
 import { powerToDb } from './dsp/fft';
-import { safeGetJSON, safeRemove, safeSetJSON } from './data/safe-storage';
+import { safeGetJSON, safeRemove, safeSetJSON, type KeyValueStorage } from './data/safe-storage';
 
 /** Tone at least this far above the noise floor = PASS. */
 export const PASS_SNR_DB = 30;
@@ -207,20 +207,34 @@ export interface StoredCalibration {
   verdict: CalibrationVerdict;
 }
 
-export function saveCalibration(cal: StoredCalibration): boolean {
-  return safeSetJSON(STORAGE_KEY, cal);
+/** Calibrations older than this are redone (speakers, drivers and rooms change). */
+export const CALIBRATION_MAX_AGE_DAYS = 60;
+
+export function saveCalibration(cal: StoredCalibration, storage?: KeyValueStorage | null): boolean {
+  return storage === undefined ? safeSetJSON(STORAGE_KEY, cal) : safeSetJSON(STORAGE_KEY, cal, storage);
 }
 
-export function loadCalibration(sampleRate?: number): StoredCalibration | null {
-  const cal = safeGetJSON<StoredCalibration>(STORAGE_KEY);
+/**
+ * Is a stored calibration still trustworthy for the current audio setup?
+ * It must be well-formed, made at the same sample rate (bins and Nyquist differ otherwise),
+ * supported, and not too old.
+ */
+export function isCalibrationUsable(cal: StoredCalibration | null, sampleRate: number, now = Date.now()): cal is StoredCalibration {
+  if (!cal || cal.version !== 1 || !cal.verdict || !cal.verdict.supported || !cal.verdict.mono) return false;
+  if (cal.sampleRate !== sampleRate) return false;
+  const age = now - Date.parse(cal.date);
+  return Number.isFinite(age) && age >= 0 && age <= CALIBRATION_MAX_AGE_DAYS * 86400_000;
+}
+
+export function loadCalibration(sampleRate?: number, storage?: KeyValueStorage | null): StoredCalibration | null {
+  const cal = storage === undefined ? safeGetJSON<StoredCalibration>(STORAGE_KEY) : safeGetJSON<StoredCalibration>(STORAGE_KEY, storage);
   if (!cal || cal.version !== 1 || !cal.verdict) return null;
-  // A calibration done at a different sample rate is not trustworthy.
-  if (sampleRate !== undefined && cal.sampleRate !== sampleRate) return null;
+  if (sampleRate !== undefined && !isCalibrationUsable(cal, sampleRate)) return null;
   return cal;
 }
 
-export function clearCalibration(): boolean {
-  return safeRemove(STORAGE_KEY);
+export function clearCalibration(storage?: KeyValueStorage | null): boolean {
+  return storage === undefined ? safeRemove(STORAGE_KEY) : safeRemove(STORAGE_KEY, storage);
 }
 
 // ---------------------------------------------------------------------------

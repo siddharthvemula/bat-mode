@@ -9,7 +9,7 @@
 
 import { AudioEngine, DEFAULT_VOLUME, type EngineDiagnostics } from './audio/engine';
 import type { FrameInfo, ToneMode } from './audio/types';
-import { loadCalibration, type CalibrationVerdict } from './calibration';
+import { loadCalibration, quickCalibrate, saveCalibration, type CalibrationVerdict, type StepResult } from './calibration';
 import { FeatureExtractor, type CarrierFrame, type FeatureOptions, type FrameFeatures } from './dsp/features';
 import {
   DEFAULT_RULE_CONFIG, EpisodeSegmenter, GestureGate, classifyEpisode,
@@ -110,6 +110,31 @@ export class LiveSession {
     const cal = loadCalibration(this.engine.sampleRate);
     this.calibration = cal?.verdict.supported ? cal.verdict : null;
     return this.calibration;
+  }
+
+  /**
+   * Phase 5 auto-calibration: reuse a saved calibration if it is still valid for this
+   * sample rate, otherwise run the ~6 s quick sweep, save the result and return it.
+   * The verdict says supported: false (with reasons) if nothing worked.
+   */
+  async ensureCalibration(opts: {
+    force?: boolean;
+    onStep?: (r: StepResult, i: number, n: number) => void;
+    onStart?: (freq: number, i: number, n: number) => void;
+    signal?: AbortSignal;
+  } = {}): Promise<{ verdict: CalibrationVerdict; fromCache: boolean }> {
+    if (!opts.force) {
+      const cached = this.loadStoredCalibration();
+      if (cached) return { verdict: cached, fromCache: true };
+    }
+    this.tonesOn = false; // do not run detection on the sweep tones
+    const verdict = await quickCalibrate(this.engine, { onStep: opts.onStep, onStart: opts.onStart, signal: opts.signal });
+    this.engine.stopTones();
+    if (verdict.supported) {
+      saveCalibration({ version: 1, date: new Date().toISOString(), sampleRate: this.engine.sampleRate, fftSize: this.engine.fftSize, verdict });
+    }
+    this.calibration = verdict.supported ? verdict : null;
+    return { verdict, fromCache: false };
   }
 
   setCalibration(v: CalibrationVerdict | null): void {

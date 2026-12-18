@@ -57,12 +57,8 @@ const bar = createControlBar({
     bar.setStatus('Starting microphone...', 'warn');
     const diag = await session.startAudio({ volume: Number(bar.volumeInput.value) / 100 });
     diag.warnings.forEach((w) => console.warn('[bat-mode]', w));
-    const cal = session.loadStoredCalibration();
-    $('#cal-banner').innerHTML = cal
-      ? `<div class="notice good">Using your saved calibration: ${cal.mono!.freq.toLocaleString()} Hz${cal.stereo ? ` (stereo ${cal.stereo.left.toLocaleString()} + ${cal.stereo.right.toLocaleString()} Hz)` : ''}.</div>`
-      : `<div class="notice warn">No calibration saved yet: using default tones. Run the <a href="./test.html">hardware test</a> for best results.</div>`;
-    applyMode(currentMode);
     bar.setRunning(true);
+    await calibrateAndRun(false);
   },
   async onStop() {
     await session.stop();
@@ -71,12 +67,51 @@ const bar = createControlBar({
 });
 
 let currentMode: ToneMode = 'mono';
+const banner = $('#cal-banner');
+
+/** Phase 5: reuse the saved calibration or run the quick sweep, then start sensing. */
+async function calibrateAndRun(force: boolean): Promise<void> {
+  if (!session.running) return;
+  recalBtn.disabled = true;
+  try {
+    const { verdict, fromCache } = await session.ensureCalibration({
+      force,
+      onStart: (f, i, n) => {
+        bar.setStatus(`Finding the best tone for this laptop (${i + 1}/${n}): keep still and quiet`, 'warn');
+        banner.innerHTML = `<div class="notice">Calibrating: testing ${f.toLocaleString()} Hz… <div class="meter" style="margin-top:0.4rem"><div style="width:${(i / n) * 100}%"></div></div></div>`;
+      },
+    });
+    if (!session.running) return;
+    if (!verdict.supported) {
+      banner.innerHTML = `<div class="notice bad"><strong>Bat Mode could not find a working tone on this hardware.</strong>
+        <ul>${verdict.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
+        <button class="small" id="try-anyway">Try anyway with default tones</button></div>`;
+      $('#try-anyway').addEventListener('click', () => { session.setCalibration(null); applyMode(currentMode); });
+      bar.setStatus('Unsupported hardware (see the message above)', 'error');
+      return;
+    }
+    const warn = verdict.warnings.length ? `<br/><span class="muted">${verdict.warnings.map(escapeHtml).join(' ')}</span>` : '';
+    banner.innerHTML = `<div class="notice good">${fromCache ? 'Using your saved calibration' : 'Calibrated'}: ${verdict.mono!.freq.toLocaleString()} Hz${
+      verdict.stereo ? ` (stereo pair ${verdict.stereo.left.toLocaleString()} + ${verdict.stereo.right.toLocaleString()} Hz)` : ' (no stereo pair found: mono only)'
+    }.${warn}</div>`;
+    if (currentMode === 'stereo' && !verdict.stereo) currentMode = 'mono';
+    applyMode(currentMode);
+  } finally {
+    recalBtn.disabled = false;
+  }
+}
+
+const recalBtn = document.createElement('button');
+recalBtn.className = 'small';
+recalBtn.textContent = 'Recalibrate';
+recalBtn.title = 'Run the quick tone sweep again (about 6 seconds)';
+recalBtn.addEventListener('click', () => void calibrateAndRun(true));
 const modeSeg = document.createElement('div');
 modeSeg.className = 'seg';
 modeSeg.setAttribute('role', 'group');
 modeSeg.setAttribute('aria-label', 'Sensing mode');
 modeSeg.innerHTML = `<button data-mode="mono" class="on" title="One tone: push, pull, double tap">Mono</button><button data-mode="stereo" title="Two tones (left/right speakers): adds swipes">Stereo two-tone</button>`;
-bar.extras.append(modeSeg);
+bar.extras.append(modeSeg, recalBtn);
 modeSeg.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
   b.addEventListener('click', () => applyMode(b.dataset.mode as ToneMode)),
 );
