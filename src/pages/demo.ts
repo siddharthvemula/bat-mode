@@ -1,0 +1,148 @@
+/** Landing page + live demo. */
+
+import { ActionDispatcher, GESTURE_LABELS, describeMapping, type DemoTarget } from '../actions';
+import { DEFAULT_VOLUME } from '../audio/engine';
+import type { ToneMode } from '../audio/types';
+import type { GestureLabel } from '../gestures/rules';
+import { LiveSession, type LiveGesture } from '../live';
+import { RecipeDemo, SlidesDemo, TimerDemo } from '../ui/demos';
+import { $, createControlBar, escapeHtml, mountFooter, mountHeader } from '../ui/shell';
+import { Spectrogram, VelocityTrace } from '../viz/spectrogram';
+
+mountHeader('demo');
+mountFooter();
+
+const session = new LiveSession();
+const spectrogram = new Spectrogram($('#spectrogram') as HTMLCanvasElement, { height: 260 });
+const trace = new VelocityTrace($('#velocity') as HTMLCanvasElement, { height: 120 });
+
+// --- Demo widgets and the gesture -> action dispatcher ----------------------
+const recipe = new RecipeDemo($('#recipe'));
+const slides = new SlidesDemo($('#slides'));
+const timer = new TimerDemo($('#timer'));
+const dispatcher = new ActionDispatcher();
+dispatcher.on('nextStep', () => recipe.next());
+dispatcher.on('prevStep', () => recipe.prev());
+dispatcher.on('nextSlide', () => slides.next());
+dispatcher.on('prevSlide', () => slides.prev());
+dispatcher.on('playPause', () => timer.toggle());
+dispatcher.on('resetTimer', () => timer.reset());
+
+function setTarget(t: DemoTarget): void {
+  dispatcher.target = t;
+  document.querySelectorAll<HTMLButtonElement>('#target-seg button').forEach((b) => b.classList.toggle('on', b.dataset.target === t));
+  document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== t));
+  $('#mapping').innerHTML = describeMapping(t)
+    .filter((r) => session.mode === 'stereo' || !r.gesture.startsWith('swipe'))
+    .map((r) => escapeHtml(r.text))
+    .join(' · ');
+}
+document.querySelectorAll<HTMLButtonElement>('#target-seg button').forEach((b) =>
+  b.addEventListener('click', () => setTarget(b.dataset.target as DemoTarget)),
+);
+setTarget('recipe');
+
+document.querySelectorAll<HTMLButtonElement>('#display-seg button').forEach((b) =>
+  b.addEventListener('click', () => {
+    spectrogram.display = b.dataset.display as 'raw' | 'motion';
+    document.querySelectorAll('#display-seg button').forEach((x) => x.classList.toggle('on', x === b));
+  }),
+);
+
+// --- Control bar: Start / Stop / volume / mode -------------------------------
+const bar = createControlBar({
+  initialVolume: DEFAULT_VOLUME,
+  onVolume: (v) => session.setVolume(v),
+  async onStart() {
+    bar.setStatus('Starting microphone...', 'warn');
+    const diag = await session.startAudio({ volume: Number(bar.volumeInput.value) / 100 });
+    diag.warnings.forEach((w) => console.warn('[bat-mode]', w));
+    const cal = session.loadStoredCalibration();
+    $('#cal-banner').innerHTML = cal
+      ? `<div class="notice good">Using your saved calibration: ${cal.mono!.freq.toLocaleString()} Hz${cal.stereo ? ` (stereo ${cal.stereo.left.toLocaleString()} + ${cal.stereo.right.toLocaleString()} Hz)` : ''}.</div>`
+      : `<div class="notice warn">No calibration saved yet: using default tones. Run the <a href="./test.html">hardware test</a> for best results.</div>`;
+    applyMode(currentMode);
+    bar.setRunning(true);
+  },
+  async onStop() {
+    await session.stop();
+    $('#carrier-info').textContent = 'not running';
+  },
+});
+
+let currentMode: ToneMode = 'mono';
+const modeSeg = document.createElement('div');
+modeSeg.className = 'seg';
+modeSeg.setAttribute('role', 'group');
+modeSeg.setAttribute('aria-label', 'Sensing mode');
+modeSeg.innerHTML = `<button data-mode="mono" class="on" title="One tone: push, pull, double tap">Mono</button><button data-mode="stereo" title="Two tones (left/right speakers): adds swipes">Stereo two-tone</button>`;
+bar.extras.append(modeSeg);
+modeSeg.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+  b.addEventListener('click', () => applyMode(b.dataset.mode as ToneMode)),
+);
+
+function applyMode(mode: ToneMode): void {
+  try {
+    if (session.running) session.setMode(mode);
+    currentMode = mode;
+  } catch (err) {
+    bar.setStatus(err instanceof Error ? err.message : String(err), 'warn');
+    return;
+  }
+  modeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.mode === mode));
+  setTarget(dispatcher.target);
+  if (!session.running) return;
+  const binHz = session.engine.sampleRate / session.engine.fftSize;
+  spectrogram.configure(session.carriers, 2 * 20 + 1, binHz);
+  trace.configure(session.carriers.length);
+  $('#carrier-info').textContent = session.carriers.map((f) => `${f.toLocaleString()} Hz`).join(' + ');
+  bar.setStatus('Learning the room: keep still for a moment…', 'warn');
+}
+
+// --- Live frames -> visuals ----------------------------------------------------
+let wasReady = false;
+let lastInfoUpdate = 0;
+session.onFrame(({ carriers, ready }) => {
+  spectrogram.push(carriers);
+  trace.push(carriers.map((c) => c.features.velocity), carriers.reduce((s, c) => s + c.features.score, 0));
+  if (ready && !wasReady) bar.setStatus(`Listening (${currentMode === 'mono' ? 'mono' : 'stereo two-tone'}): try a gesture`, 'live');
+  wasReady = ready;
+  const now = performance.now();
+  if (now - lastInfoUpdate > 500) {
+    lastInfoUpdate = now;
+    $('#carrier-info').textContent = carriers.map((c) => `${c.f0.toLocaleString()} Hz · ${c.snrDb.toFixed(0)} dB above noise`).join('\n');
+  }
+});
+
+// --- Gestures -> label, history, actions -----------------------------------------
+const historyEl = $('#gesture-history');
+function showGesture(label: GestureLabel, confidence: number | null, reason: string, latencyMs: number | null, source: string): void {
+  const el = $('#gesture-label');
+  el.textContent = GESTURE_LABELS[label];
+  el.animate([{ color: '#5eead4', transform: 'scale(1.08)' }, { color: 'inherit', transform: 'scale(1)' }], { duration: 500 });
+  $('#gesture-reason').textContent = reason;
+  $('#conf-name').textContent = source === 'model' ? 'Model confidence' : source === 'rules' ? 'Rule strength' : 'Confidence';
+  $('#conf-val').textContent = confidence === null ? '–' : `${Math.round(confidence * 100)}%`;
+  ($('#conf-bar') as HTMLElement).style.width = `${(confidence ?? 0) * 100}%`;
+  const li = document.createElement('li');
+  li.textContent = `${GESTURE_LABELS[label]}${latencyMs !== null ? ` · ${latencyMs.toFixed(0)} ms` : ''}${source === 'keyboard' ? ' (keyboard)' : ''}`;
+  historyEl.prepend(li);
+  while (historyEl.children.length > 6) historyEl.lastElementChild?.remove();
+}
+
+session.onGesture((g: LiveGesture) => {
+  dispatcher.dispatch(g.label);
+  const latency = performance.now() - g.energyEndWallMs;
+  trace.mark(GESTURE_LABELS[g.label]);
+  showGesture(g.label, g.confidence, g.reason, latency, g.detector);
+});
+
+// Keyboard simulation, so the demo can be explored without sonar.
+const KEYS: Record<string, GestureLabel> = { '1': 'push', '2': 'pull', '3': 'double_tap', '4': 'swipe_left', '5': 'swipe_right' };
+window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey) return;
+  const g = KEYS[e.key];
+  if (!g) return;
+  dispatcher.dispatch(g);
+  showGesture(g, null, 'Simulated from the keyboard', null, 'keyboard');
+});

@@ -1,3 +1,97 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Bat Mode</title></head>
-<body><p>Bat Mode: under construction (index).</p></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bat Mode: control your laptop with hand gestures, using sonar</title>
+    <meta name="description" content="Bat Mode turns your laptop's own speakers and microphone into sonar, so you can control it with hand gestures in the air. Runs in the browser. Audio never leaves your device." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%235eead4' d='M32 22c2 0 3.5-3 4.5-6l1.5 5c4-3 10-5 16-4-3 3-4 7-3 11 3 0 6 1 9 4-6 0-11 2-15 6-3-3-8-4-13 1-5-5-10-4-13-1-4-4-9-6-15-6 3-3 6-4 9-4 1-4 0-8-3-11 6-1 12 1 16 4l1.5-5c1 3 2.5 6 4.5 6z'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <h1>Bat Mode</h1>
+        <p class="lede"><strong>Control your laptop with hand gestures in the air, using nothing but its own speakers and microphone, like a bat's sonar.</strong> No camera, no extra hardware, nothing to install.</p>
+        <div class="grid three" style="margin-top:1rem">
+          <div class="card tight"><h3>Hands busy or messy?</h3><p class="muted">Step through a recipe while your hands are covered in flour, or pause a lecture video while you eat, without touching the screen.</p></div>
+          <div class="card tight"><h3>Limited hand movement?</h3><p class="muted">Big, coarse arm movements in the air can be easier than precise trackpad gestures for people with limited fine motor control.</p></div>
+          <div class="card tight"><h3>Private by design</h3><p class="muted"><strong>Audio never leaves your device.</strong> All processing happens in this browser tab: no server, no account, no recording.</p></div>
+        </div>
+      </section>
+
+      <section class="card" id="getting-started">
+        <h2>Try it</h2>
+        <ol class="steps">
+          <li>Unplug headphones, set your laptop volume to about half, and click <strong>Start</strong> at the top. Allow the microphone when asked.</li>
+          <li>The first time, Bat Mode spends about 6 seconds finding the best tone for your laptop. Keep still and quiet.</li>
+          <li>Hold your hand 15-30 cm in front of the screen. <strong>Push</strong>: move it quickly toward the screen. <strong>Pull</strong>: start close and move it quickly away. <strong>Double tap</strong>: two quick taps in the air. In <em>Stereo</em> mode, <strong>swipe</strong> left or right across the keyboard.</li>
+        </ol>
+        <div id="cal-banner"></div>
+        <p class="muted" style="margin-top:0.5rem">No mic handy? Press <span class="kbd">1</span> push, <span class="kbd">2</span> pull, <span class="kbd">3</span> double tap, <span class="kbd">4</span> swipe left, <span class="kbd">5</span> swipe right to see what each gesture does.</p>
+      </section>
+
+      <section class="grid" style="grid-template-columns:minmax(0,2fr) minmax(260px,1fr);margin-top:1rem" id="live">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:0.5rem">
+            <h2 style="margin:0">Live sonar</h2>
+            <div class="seg" id="display-seg" role="group" aria-label="Spectrogram display">
+              <button data-display="raw" class="on">Raw spectrum</button><button data-display="motion">Motion only</button>
+            </div>
+          </div>
+          <canvas id="spectrogram" aria-label="Live spectrogram around the carrier tone"></canvas>
+          <p class="muted" style="margin:0.6rem 0 0.3rem;font-size:0.9rem">Hand velocity (m/s), from the Doppler shift</p>
+          <canvas id="velocity" aria-label="Live hand velocity trace"></canvas>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:0.8rem">
+          <div>
+            <div class="muted" style="font-size:0.85rem">Detected gesture</div>
+            <div class="big-label" id="gesture-label" aria-live="polite">–</div>
+            <div class="muted" id="gesture-reason" style="font-size:0.85rem;min-height:2.6em"></div>
+          </div>
+          <div>
+            <div class="row" style="justify-content:space-between;font-size:0.85rem"><span class="muted" id="conf-name">Confidence</span><span id="conf-val">–</span></div>
+            <div class="meter"><div id="conf-bar"></div></div>
+          </div>
+          <div>
+            <div class="muted" style="font-size:0.85rem">Tone</div>
+            <div id="carrier-info" class="mono" style="font-size:0.9rem">not running</div>
+          </div>
+          <div>
+            <div class="muted" style="font-size:0.85rem">Recent gestures</div>
+            <ol id="gesture-history" style="margin:0.3rem 0 0;padding-left:1.2rem;font-size:0.9rem"></ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:1rem" id="demos">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">Hands-free demos</h2>
+          <div class="seg" id="target-seg" role="group" aria-label="Which demo gestures control">
+            <button data-target="recipe" class="on">Recipe</button><button data-target="slides">Slides</button><button data-target="timer">Timer</button>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:0.4rem">Gestures control the selected demo. <span id="mapping"></span></p>
+        <div class="grid" style="grid-template-columns:minmax(0,1fr)">
+          <div data-panel="recipe" id="recipe"></div>
+          <div data-panel="slides" id="slides" class="hidden"></div>
+          <div data-panel="timer" id="timer" class="hidden"></div>
+        </div>
+      </section>
+
+      <section style="margin-top:1rem">
+        <h2>How it works</h2>
+        <div class="grid three">
+          <div class="card tight"><h3>1. A near-ultrasonic tone</h3><p class="muted">The speaker plays a steady 19-20 kHz sine wave. Most adults can't hear it.</p></div>
+          <div class="card tight"><h3>2. Doppler echoes</h3><p class="muted">Your hand reflects the tone back into the mic. Moving toward the laptop raises the echo's pitch; moving away lowers it: Δf ≈ 2·v·f₀/c, about 58 Hz for 0.5 m/s at 20 kHz.</p></div>
+          <div class="card tight"><h3>3. Spectrum to gesture</h3><p class="muted">Every ~21 ms a 4096-point FFT (11.7 Hz per bin) shows energy beside the tone. Rules, or a small neural network trained in your browser, turn those patterns into gestures.</p></div>
+        </div>
+        <div class="grid two" style="margin-top:1rem">
+          <div class="notice"><strong>Hearing note.</strong> Some children, teenagers and pets (dogs, cats) can faintly hear 17-21 kHz tones. The volume starts low; use the slider, and press <span class="kbd">Esc</span> or <strong>Stop</strong> any time.</div>
+          <div class="notice"><strong>Browser support.</strong> Built and tested first for Chrome on a Mac. Firefox and Safari should work but haven't been checked on real hardware yet; Safari may ignore some microphone settings. The hardware test page shows exactly what your browser applied.</div>
+        </div>
+        <p style="margin-top:1rem">Want to go further? <a href="./test.html">Test your hardware</a> · <a href="./collect.html">record training data</a> · <a href="./train.html">train a model</a> · <a href="./eval.html">evaluate it</a>.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/pages/demo.ts"></script>
+  </body>
+</html>

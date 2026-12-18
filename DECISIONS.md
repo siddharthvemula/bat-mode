@@ -78,3 +78,20 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
   A balanced in-out is reported as "nothing" rather than guessed. This is where a learned model may help.
 - **Double tap does not add waiting time.** Taps less than 100 ms apart merge into one episode, so push is not
   delayed waiting for a possible second tap.
+
+## Phase 3: live demo
+- **`LiveSession` (src/live.ts) is the one pipeline every page uses**: engine -> features -> episode segmenter ->
+  classifier (rules by default; a learned model plugs in via `classifier`) -> refractory gate. Demo, collection and
+  evaluation therefore behave identically.
+- **Demo gestures go to one selected widget** (Recipe / Slides / Timer) rather than all at once, so a push means
+  one thing at a time. Double tap is play/pause everywhere.
+- **Swipe direction uses the touchscreen convention:** moving the hand right-to-left ("swipe left") = next.
+- **Recipe "scroll" moves one step at a time and highlights it**, which is more useful hands-free than scrolling a fixed number of pixels.
+- **Spectrogram shows the raw band relative to the carrier peak** by default (it shows the physics: the carrier
+  line and Doppler plumes), with a "Motion only" toggle that shows the excess over the room reference, which is what the detector uses.
+- **Keyboard simulation (keys 1-5)** triggers gestures without sonar, so the UI can be demoed and debugged with no mic.
+- **Latency shown per gesture** = performance.now() when the action ran minus the estimated capture time of the last
+  motion frame. It includes the 100 ms end-of-gesture wait, buffering and processing, but not the operating
+  system's input latency before audio reaches the browser (that can't be observed from JavaScript).
+- Visual check of the pages in a real browser could not be done during the build (no browser automation available),
+  so it is listed in HUMAN_TODO.md.
