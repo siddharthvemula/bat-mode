@@ -1,3 +1,73 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Bat Mode</title></head>
-<body><p>Bat Mode: under construction (train).</p></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bat Mode: train a model</title>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <h1>Train a gesture model</h1>
+        <p class="lede">Train a small neural network on your recordings, right here in the browser, and compare it fairly against the rule-based detector on sessions neither has seen.</p>
+        <div class="notice">Training runs on your computer using TensorFlow.js, which is downloaded once from the jsDelivr CDN when you click Train. No data is uploaded.</div>
+      </section>
+
+      <section class="card">
+        <h2>1. Load data</h2>
+        <div class="row">
+          <label class="btn">Import JSON files <input type="file" id="files" accept="application/json,.json" multiple hidden /></label>
+          <button id="from-browser">Use data saved in this browser</button>
+          <label class="field" style="flex-direction:row;align-items:center;gap:0.5rem">Mode
+            <select id="mode"><option value="mono">Mono</option><option value="stereo">Stereo</option></select></label>
+        </div>
+        <p id="load-status" class="muted" style="margin-top:0.6rem">No data loaded.</p>
+      </section>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>2. Split by session group</h2>
+        <p class="muted">Each row is a <strong>group</strong>: one person, laptop and room. A whole group goes to exactly one of train / validation / test, never split across them. Otherwise windows from the same session would leak into the test set and make results look better than they really are.</p>
+        <div class="row" style="margin-bottom:0.6rem">
+          <button id="auto-split" class="small">Auto-split (60/20/20 by group)</button>
+          <label class="field" style="flex-direction:row;align-items:center;gap:0.4rem">seed <input type="number" id="seed" value="1" style="width:5rem" /></label>
+        </div>
+        <table><thead><tr><th>Group (person | laptop | room)</th><th class="num">Sessions</th><th class="num">Samples</th><th>Split</th></tr></thead><tbody id="groups"><tr><td colspan="4" class="muted">Load data first.</td></tr></tbody></table>
+        <div id="split-check" style="margin-top:0.6rem"></div>
+      </section>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>3. Train and compare</h2>
+        <div class="row">
+          <label class="field">Max epochs <input type="number" id="epochs" value="80" min="5" max="300" style="width:6rem" /></label>
+          <label class="field">Early-stopping patience <input type="number" id="patience" value="10" min="2" max="50" style="width:6rem" /></label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:0.4rem"><input type="checkbox" id="augment" checked /> Time-shift augmentation (train only)</label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:0.4rem"><input type="checkbox" id="tune-rules" checked /> Tune rule thresholds on training groups (fair baseline)</label>
+        </div>
+        <div class="row" style="margin-top:0.8rem">
+          <button class="primary" id="train" disabled>Train model</button>
+          <button id="logo" disabled title="Train one model per group, each time testing on the held-out group">Leave-one-group-out cross-validation</button>
+          <button id="stop-train" disabled>Stop</button>
+        </div>
+        <p id="train-status" class="muted" style="margin-top:0.6rem"></p>
+        <canvas id="loss" style="margin-top:0.4rem"></canvas>
+      </section>
+
+      <section class="card hidden" style="margin-top:1rem" id="results-card">
+        <h2>4. Results on the held-out test groups</h2>
+        <div id="results"></div>
+        <div class="row" style="margin-top:0.8rem">
+          <button class="primary" id="save-browser">Save model for the live demo</button>
+          <button id="download-model">Download model files</button>
+          <button id="download-results">Download results (JSON + Markdown)</button>
+        </div>
+        <p id="save-status" class="muted" style="margin-top:0.5rem"></p>
+      </section>
+
+      <section class="card hidden" style="margin-top:1rem" id="logo-card">
+        <h2>Leave-one-group-out cross-validation</h2>
+        <div id="logo-results"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/pages/train.ts"></script>
+  </body>
+</html>

@@ -4,8 +4,8 @@ dist/
 *.log
 # Exported data / results / models (keep the repo small and personal data private)
 bat-mode-*.json
-data/
-exports/
+/data/
+/exports/
 *.weights.bin
 .vite/
 coverage/

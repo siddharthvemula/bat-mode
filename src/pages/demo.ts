@@ -5,6 +5,8 @@ import { DEFAULT_VOLUME } from '../audio/engine';
 import type { ToneMode } from '../audio/types';
 import type { GestureLabel } from '../gestures/rules';
 import { LiveSession, type LiveGesture } from '../live';
+import { loadModelFromBrowser, loadModelFromFiles, makeModelClassifier, modelCompatibility, type ModelMeta } from '../gestures/model';
+import type { Tf } from '../gestures/tf-loader';
 import { RecipeDemo, SlidesDemo, TimerDemo } from '../ui/demos';
 import { $, createControlBar, escapeHtml, mountFooter, mountHeader } from '../ui/shell';
 import { Spectrogram, VelocityTrace } from '../viz/spectrogram';
@@ -112,6 +114,70 @@ modeSeg.setAttribute('role', 'group');
 modeSeg.setAttribute('aria-label', 'Sensing mode');
 modeSeg.innerHTML = `<button data-mode="mono" class="on" title="One tone: push, pull, double tap">Mono</button><button data-mode="stereo" title="Two tones (left/right speakers): adds swipes">Stereo two-tone</button>`;
 bar.extras.append(modeSeg, recalBtn);
+
+// --- Detector: rules (default) or the learned model trained on train.html -----------------
+type Detector = 'rules' | 'model';
+let detector: Detector = 'rules';
+let loadedModel: { tf: Tf; model: unknown; meta: ModelMeta } | null = null;
+const detSeg = document.createElement('div');
+detSeg.className = 'seg';
+detSeg.setAttribute('role', 'group');
+detSeg.setAttribute('aria-label', 'Gesture detector');
+detSeg.innerHTML = `<button data-det="rules" class="on" title="Hand-written rules (baseline)">Rules</button><button data-det="model" title="Neural network trained on train.html">Learned model</button>`;
+const modelFiles = document.createElement('label');
+modelFiles.className = 'btn small';
+modelFiles.title = 'Load a model downloaded from the Train page (pick all 3 files)';
+modelFiles.innerHTML = 'Load model files<input type="file" multiple accept=".json,.bin" hidden />';
+bar.extras.append(detSeg, modelFiles);
+
+function showDetector(): void {
+  detSeg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.det === detector));
+}
+
+/** Plug the model into the live session if it fits the current mode / audio settings, else explain why not. */
+function applyDetector(): void {
+  session.classifier = null;
+  if (detector === 'rules') { showDetector(); return; }
+  if (!loadedModel) { bar.setStatus('No learned model loaded: train one on the Train page first.', 'warn'); detector = 'rules'; showDetector(); return; }
+  if (session.running) {
+    const problems = modelCompatibility(loadedModel.meta, {
+      mode: session.mode, carriers: session.carriers.length, fftSize: session.engine.fftSize, hop: session.engine.hop, sampleRate: session.engine.sampleRate,
+    });
+    if (problems.length) {
+      bar.setStatus(`Model can't be used: ${problems.join('; ')}. Using rules.`, 'warn');
+      detector = 'rules';
+      showDetector();
+      return;
+    }
+    session.classifier = makeModelClassifier(loadedModel.tf, loadedModel.model, loadedModel.meta);
+    bar.setStatus(`Learned model active (${loadedModel.meta.mode}, "nothing" threshold ${loadedModel.meta.threshold.toFixed(2)})`, 'live');
+  }
+  showDetector();
+}
+
+detSeg.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+  b.addEventListener('click', async () => {
+    detector = b.dataset.det as Detector;
+    if (detector === 'model' && (!loadedModel || loadedModel.meta.mode !== currentMode)) {
+      bar.setStatus('Loading the learned model (and TensorFlow.js)…', 'warn');
+      try {
+        loadedModel = (await loadModelFromBrowser(currentMode)) ?? loadedModel;
+      } catch (err) {
+        bar.setStatus(err instanceof Error ? err.message : String(err), 'error');
+      }
+    }
+    applyDetector();
+  }),
+);
+modelFiles.querySelector('input')!.addEventListener('change', async (e) => {
+  try {
+    loadedModel = await loadModelFromFiles(Array.from((e.target as HTMLInputElement).files ?? []));
+    detector = 'model';
+    applyDetector();
+  } catch (err) {
+    bar.setStatus(err instanceof Error ? err.message : String(err), 'error');
+  }
+});
 modeSeg.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
   b.addEventListener('click', () => applyMode(b.dataset.mode as ToneMode)),
 );
@@ -132,6 +198,7 @@ function applyMode(mode: ToneMode): void {
   trace.configure(session.carriers.length);
   $('#carrier-info').textContent = session.carriers.map((f) => `${f.toLocaleString()} Hz`).join(' + ');
   bar.setStatus('Learning the room: keep still for a moment…', 'warn');
+  if (detector === 'model') applyDetector();
 }
 
 // --- Live frames -> visuals ----------------------------------------------------

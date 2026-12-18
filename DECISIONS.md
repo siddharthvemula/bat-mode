@@ -145,3 +145,37 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
   setup collapse into one group, so they can never straddle train and test.
 - **Storage:** IndexedDB (localStorage's ~5 MB is too small), every call in try/catch, automatic memory fallback with a
   visible "export before leaving" warning. Exported `bat-mode-*.json` files are git-ignored.
+
+## Phase 7: training
+- **Bug found and fixed:** the `.gitignore` pattern `data/` also matched `src/data/`, so the dataset, store, safe-storage
+  and split modules were missing from the first commits on GitHub (the local build was fine). Changed to `/data/`
+  (root folder only) and committed the files. A fresh-clone build check was added to the final verification.
+- **EVAL_PLAN.md was committed before Phase 7** (earlier than the Phase 8 slot), so the targets demonstrably predate
+  the training code as well as the data.
+- **Model:** 1D CNN over time with frequency bins as channels (Conv1D 16-k5 -> pool -> Conv1D 32-k3 -> pool ->
+  Conv1D 32-k3 -> flatten -> dropout 0.3 -> dense 32 -> softmax). 18,372 parameters in mono (measured), about 21.7k in stereo.
+  Time-convolutions fit the task: Doppler offsets (speeds) are channels and their evolution over time (toward then away,
+  left tone then right tone) is what distinguishes gestures.
+- **Leakage controls, all enforced in code:** split by group (person + laptop + room), never by window; an independent
+  `findLeakage` check runs before every training and aborts on any overlap; standardisation statistics come from
+  training windows only (with a 1 dB std floor so bins silent in training can't explode at test time); early stopping
+  and the "nothing" threshold use validation only; augmentation (random +-2 frame shifts) is train-only; optional rule
+  tuning (grid of 20 or 60 settings) uses training groups only, so the baseline gets the same data access as the model.
+- **Training sees only episode windows.** Live, the model is only called when an episode closes, so training on quiet
+  windows would only teach it something it is never asked. Evaluation is pipeline-level: `no_episode` samples are
+  "nothing" for both detectors.
+- **Fair comparison:** both detectors are scored on the identical test samples with the same metrics, plus a paired bootstrap
+  CI of the difference. "Beats the baseline" is only claimed when that CI excludes zero (EVAL_PLAN §4.1).
+- **Class weights** (inverse frequency) so the usually-large "nothing" class doesn't dominate.
+- **"Nothing" threshold:** if the top class is a gesture with probability below the threshold, output "nothing".
+  Chosen on validation to maximise macro accuracy; ties go to the higher threshold (fewer phantom triggers).
+- **Leave-one-group-out cross-validation** is available for small datasets (each group tested once, pooled confusion matrix).
+- **Persistence:** network in IndexedDB via TF.js (`indexeddb://bat-mode-<mode>`), settings (labels, normalisation,
+  threshold, audio config, splits) in localStorage, plus downloadable `model.json` + `weights.bin` + `meta.json`.
+  The demo refuses a model whose mode, carrier count, FFT/hop or sample rate don't match the live settings.
+- **TF.js was verified once, outside the project:** it was temporarily installed (pinned 4.22.0) in the session's scratch
+  folder, a throwaway test trained the CNN on synthetic windows (loss 1.26 -> 0.02 in 25 epochs; the live
+  classifier path returned "nothing" on a quiet window), and the 292 MB scratch install was deleted. That synthetic
+  accuracy is not a performance claim. The project itself still loads TF.js only from the CDN.
+- **No Subresource Integrity hash on the CDN script yet:** computing it means downloading the file. Listed as optional
+  hardening in HUMAN_TODO.md.
