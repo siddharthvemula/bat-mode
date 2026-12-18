@@ -95,3 +95,16 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
   system's input latency before audio reaches the browser (that can't be observed from JavaScript).
 - Visual check of the pages in a real browser could not be done during the build (no browser automation available),
   so it is listed in HUMAN_TODO.md.
+
+## Phase 4: stereo two-tone mode
+- **Already wired by design:** the engine plays carriers[0] on the left and carriers[1] on the right through a
+  ChannelMergerNode, `FeatureExtractor` keeps one reference and one feature set per carrier, and
+  `classifyEpisode` compares the energy-weighted time centroids of the two carriers' motion.
+  Phase 4 adds synthetic tests across 3 carrier pairs x 3 crossing speeds, weak one-sided echoes, single-speaker
+  motion (not a swipe), noise only, and a stereo double tap.
+- **Energy centroid rather than onset time** for "which speaker first": onsets are fragile with noisy frames, while the
+  centroid uses the whole episode. Minimum lag 60 ms (about 3 frames); each carrier must carry at least 15% of the episode energy.
+- **FFT 2048 limitation (found by a failing test):** with 23.4 Hz bins the +-2-bin guard hides shifts below about
+  60 Hz (about 0.55 m/s). A slow swipe passes through zero radial velocity at each speaker, spends more than 100 ms in that dead zone,
+  and gets split into two episodes. 4096 stays the default; 2048 is supported for users who prefer faster updates and
+  make fast gestures.
