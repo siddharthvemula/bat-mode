@@ -1,3 +1,74 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Bat Mode</title></head>
-<body><p>Bat Mode: under construction (test).</p></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bat Mode: hardware test</title>
+    <meta name="description" content="Check whether your laptop's speakers and microphone can do near-ultrasonic sonar." />
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <h1>Hardware test</h1>
+        <p class="lede">Find out whether your laptop's speakers and microphone can do sonar, and which tone works best. It takes about 30 seconds.</p>
+      </section>
+
+      <div class="grid two">
+        <section class="card">
+          <h2>Before you start</h2>
+          <ol class="steps">
+            <li><strong>Unplug headphones or AirPods.</strong> The sound has to come out of the laptop's own speakers.</li>
+            <li><strong>Set your laptop volume to about half.</strong> You can fine-tune with the "Tone volume" slider above.</li>
+            <li><strong>Click "Start hardware test"</strong> at the top. When the browser asks to use the microphone, click <em>Allow</em>.</li>
+            <li><strong>Keep still and quiet for about 10 seconds</strong> while the test plays a series of very high tones. You will probably hear nothing (that's normal).</li>
+            <li>If it passes, run the <strong>wave test</strong> to check that the laptop can "see" your hand.</li>
+          </ol>
+          <p class="muted">Some children, teenagers and pets can faintly hear these tones. Press <span class="kbd">Esc</span> or Stop to silence it at any time.</p>
+        </section>
+
+        <section class="card">
+          <h2>Live spectrum <small class="muted">(16 to 22 kHz)</small></h2>
+          <canvas id="spectrum"></canvas>
+          <p class="muted" id="sweep-now" style="margin-top:0.6rem">Waiting to start.</p>
+          <div class="meter"><div id="sweep-progress"></div></div>
+        </section>
+      </div>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>Step 1: frequency sweep</h2>
+        <p class="muted">Each row is one test tone. <strong>Tone strength</strong> is how far the tone stands out above the background noise, in decibels (dB). Higher is better: 30 dB or more passes.</p>
+        <table>
+          <thead><tr><th>Frequency</th><th class="num">Tone strength</th><th>Result</th><th>Notes</th></tr></thead>
+          <tbody id="sweep-table"><tr><td colspan="4" class="muted">No results yet.</td></tr></tbody>
+        </table>
+        <div id="verdict"></div>
+      </section>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>Step 2: wave test</h2>
+        <p>This checks that your hand's echo actually shows up. You'll keep your hand still for 3 seconds, then wave it back and forth toward and away from the screen, about 20-30 cm (a hand's length or so) away, for 4 seconds.</p>
+        <button id="wave-btn" disabled>Run the wave test</button>
+        <div id="wave-stage" class="big-label" style="margin:0.8rem 0"></div>
+        <div class="meter"><div id="wave-meter"></div></div>
+        <div id="wave-result"></div>
+      </section>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>Step 3 (optional): stereo speakers check</h2>
+        <p>Stereo two-tone mode plays one tone on the left speaker and another on the right, so it can tell left swipes from right swipes. This check plays each speaker on its own.</p>
+        <button id="stereo-btn" disabled>Check left and right speakers</button>
+        <div id="stereo-result"></div>
+      </section>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>Technical details</h2>
+        <p class="muted">Useful if something fails. "Download report" saves these details plus all results as a file (nothing is sent anywhere).</p>
+        <table><tbody id="diag"><tr><td class="muted">Start the test to see details.</td></tr></tbody></table>
+        <div class="row" style="margin-top:0.75rem"><button id="report-btn" class="small" disabled>Download report</button></div>
+        <h3 style="margin-top:1rem">Log</h3>
+        <pre class="log" id="log"></pre>
+      </section>
+    </main>
+    <script type="module" src="/src/pages/test.ts"></script>
+  </body>
+</html>
