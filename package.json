@@ -4,8 +4,13 @@
   "private": true,
   "description": "Turn your laptop's speakers and mic into sonar: control the computer with hand gestures in the air, in the browser.",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite",
+    "start": "node scripts/start.ts",
+    "helper": "node helper/server.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

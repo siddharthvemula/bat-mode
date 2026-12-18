@@ -205,3 +205,49 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
 - **No deploy from here:** Vercel needs Sid's login. `vercel.json` is ready (Vite preset, `npm run build`, `dist`), and the
   steps are in HUMAN_TODO.md.
 - **MIT license** added (package.json already declared MIT).
+
+## Desktop control (local helper)
+
+Added after Phase 9: gestures can control the Mac itself (volume, media, scroll, slides) through a small
+local helper. The browser sonar and gesture detection are unchanged; only what happens after a gesture is new.
+
+- **Helper runs TypeScript directly with Node's built-in type stripping** (`node helper/server.ts`, Node ≥ 22.18;
+  this machine has Node 26). No build step, no tsx/ts-node, no new dependencies. Consequences: the helper and the
+  two shared files it imports (`src/desktop/protocol.ts`, `src/desktop/guard.ts`) use only erasable syntax and
+  explicit `.ts` import paths (`allowImportingTsExtensions` in tsconfig). A test spawns real Node and imports the
+  helper to prove this keeps working.
+- **No `@types/node`** (devDependencies stay vite/typescript/vitest): `helper/node-shim.d.ts` declares only the
+  handful of Node APIs the helper and `scripts/start.ts` use, so `tsc --noEmit` still type-checks them in strict mode.
+- **Pure core, thin shell.** `helper/lib/*` (security checks, AppleScript builders, idle parser, config, action
+  runner, request handler) has no Node imports and is unit tested with plain objects. `helper/system.ts` is the only
+  module that runs programs; `helper/server.ts` only does sockets, files and startup. Tests run the handler with a
+  fake clock and fake system calls, plus a real HTTP server on a random port with fake system calls.
+- **Security model.** (1) bind `127.0.0.1` only (verified: `lsof` shows `127.0.0.1:47651`, the LAN address is
+  unreachable); (2) Host header must be `127.0.0.1:<port>` or `localhost:<port>`, which blocks DNS-rebinding pages;
+  (3) exact Origin allowlist, default only `http://localhost:5173`, extendable via `helper/config.json`
+  `allowedOrigins` or the `BAT_MODE_ORIGINS` env var. The web page can **not** change origins or the port;
+  (4) a fresh 32-byte random token every start, compared in constant time, saved to `helper/.token` with mode 600
+  (gitignored), `BAT_MODE_KEEP_TOKEN=1` to reuse; (5) requests name an action from a fixed list, every AppleScript
+  is a constant, and programs run via `execFile` with absolute paths (no shell, no PATH lookup); (6) 4 KB body limit.
+  Requests without an Origin header (e.g. plain curl) are rejected too, as specified ("reject everything else").
+- **Token location:** accepted in the `X-Bat-Mode-Token` header (used for GET /status) or the JSON body's `token`
+  field (as specified for POST). Never in the URL, so it can't end up in logs or history.
+- **Added `POST /config`** (not in the original endpoint list) because the page's dropdowns and guard/cooldown inputs
+  need to change the helper's settings. It validates against the action list and saves `helper/config.json`
+  atomically. `helper/config.json` is gitignored (personal settings; created from defaults on first run).
+- **`dryRun` on POST /gesture** returns the macOS idle time without firing anything; the eval page's typing test uses it.
+- **Typing guard fails closed:** if `ioreg` can't be read, gestures are suppressed ("idle time unavailable"), so a
+  broken reading can only stop actions, never fire them while typing. Guard = 0 turns it off.
+- **The helper's own key presses don't count as typing.** Synthetic Page Down/arrow presses from System Events may
+  reset HIDIdleTime (unverified on real hardware). The helper remembers when it last pressed a key and treats an
+  idle time consistent with that moment (±250 ms) as its own input. Without this, two scroll gestures 1 s apart
+  would block each other.
+- **Test buttons skip the typing guard and cooldown:** they're clicked with the mouse, so the guard would always block them.
+- **Gestures are handled one at a time** (a small promise queue), so two simultaneous requests can't both pass the cooldown.
+- **Media target:** `pgrep -x Spotify`, else `pgrep -x Music`, else log and do nothing. Checking with pgrep instead of
+  AppleScript avoids launching a player or needing an Automation permission just to check.
+- **Fixed Vite port** (`server.port 5173, strictPort: true`) so the page's origin always matches the allowlist. If
+  5173 is busy, Vite now fails with a message instead of silently moving to 5174 (which the helper would reject).
+- **`npm run start`** starts Vite, then the helper once Vite is ready, so the token banner is printed last. Ctrl+C or
+  either process exiting stops both. Extra args go to Vite.
+- **Fetch URL `http://127.0.0.1:47651`, not `localhost`:** the helper listens on IPv4 only, and `localhost` can resolve to `::1` first.

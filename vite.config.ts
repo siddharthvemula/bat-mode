@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config';
 // Multi-page static site: each HTML file is its own entry point.
 // Paths are relative to the project root (where you run `npm run dev`).
 export default defineConfig({
+  // Fixed port: the desktop helper only accepts requests from exactly http://localhost:5173.
+  server: { port: 5173, strictPort: true },
   build: {
     target: 'es2022',
     rollupOptions: {

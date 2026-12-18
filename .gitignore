@@ -11,3 +11,8 @@ bat-mode-*.json
 *.weights.bin
 .vite/
 coverage/
+# Desktop helper: per-run secret token and personal settings (created on first run)
+helper/.token
+helper/.token.tmp
+helper/config.json
+helper/config.json.tmp
