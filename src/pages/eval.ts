@@ -1,4 +1,4 @@
-/** Evaluation page: (a) false triggers, (b) latency, (c) range. Exports JSON + Markdown. */
+/** Evaluation page: (a) false triggers, (b) latency, (c) range, (d) typing guard. Exports JSON + Markdown. */
 
 import { DEFAULT_VOLUME } from '../audio/engine';
 import type { ToneMode } from '../audio/types';
@@ -11,6 +11,8 @@ import { GESTURE_LABELS } from '../actions';
 import type { GestureLabel } from '../gestures/rules';
 import { LiveSession, type LiveGesture } from '../live';
 import { $, createControlBar, downloadText, escapeHtml, mountFooter, mountHeader } from '../ui/shell';
+import { HelperClient } from '../desktop/client';
+import { NO_INPUT_IDLE_MS, runTriggers, type TypingEvent, type TypingGuardRun } from '../eval/typing-guard';
 
 mountHeader('eval');
 mountFooter();
@@ -19,7 +21,7 @@ const STORE_KEY = 'bat-mode:eval-results';
 const session = new LiveSession();
 let results: EvalResults = safeGetJSON<EvalResults>(STORE_KEY) ?? emptyResults(device());
 let snrs: number[] = [];
-let activeTest: 'ft' | 'lat' | 'rg' | null = null;
+let activeTest: 'ft' | 'lat' | 'rg' | 'tg' | null = null;
 let stopTest: (() => void) | null = null;
 
 function val(id: string): string {
@@ -53,6 +55,8 @@ function setButtons(): void {
   ($('#ft-start') as HTMLButtonElement).disabled = !ready || activeTest !== null;
   ($('#lat-start') as HTMLButtonElement).disabled = !ready || activeTest !== null;
   ($('#rg-start') as HTMLButtonElement).disabled = !ready || activeTest !== null;
+  ($('#tg-start') as HTMLButtonElement).disabled = !ready || activeTest !== null;
+  ($('#tg-stop') as HTMLButtonElement).disabled = activeTest !== 'tg';
   ($('#ft-stop') as HTMLButtonElement).disabled = activeTest !== 'ft';
   ($('#lat-stop') as HTMLButtonElement).disabled = activeTest !== 'lat';
   ($('#rg-stop') as HTMLButtonElement).disabled = activeTest !== 'rg';
@@ -226,6 +230,72 @@ $('#rg-start').addEventListener('click', async () => {
     stopTest = null;
     setButtons();
   }
+});
+
+// --- (d) typing false-trigger test (desktop control) -------------------------------------------
+$('#tg-start').addEventListener('click', async () => {
+  const minutes = Math.max(1, Number(val('#tg-minutes')) || 10);
+  const typingGuardMs = Math.max(100, Math.round(Number(val('#tg-guard')) || 1200));
+  const cooldownMs = Math.max(0, Math.round(Number(val('#tg-cooldown')) || 800));
+  activeTest = 'tg';
+  setButtons();
+  const token = safeGetJSON<string>('bat-mode:helper-token') ?? '';
+  const client = new HelperClient((u, i) => fetch(u, i), () => token, undefined, location.origin);
+  const st = token ? await client.status() : null;
+  const source: TypingGuardRun['source'] = st?.ok ? 'helper' : 'page';
+  $('#tg-source').innerHTML = source === 'helper'
+    ? '<span style="color:var(--good)">Idle time from macOS via the helper:</span> type anywhere, in any app. No Mac actions are fired during this test.'
+    : `<span style="color:var(--warn)">Helper not connected${st && !st.ok ? ` (${escapeHtml(st.message)})` : ''}:</span> only typing and mouse use inside this page are seen. Type in the box below.`;
+  if (source === 'page') ($('#tg-text') as HTMLTextAreaElement).focus();
+
+  let lastPageInput = -Infinity;
+  const onInput = () => { lastPageInput = performance.now(); };
+  const inputEvents = ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const;
+  inputEvents.forEach((ev) => window.addEventListener(ev, onInput, { capture: true, passive: true }));
+
+  const started = performance.now();
+  const events: TypingEvent[] = [];
+  const showCount = () => {
+    const t = runTriggers({ startedAt: '', minutes, source, typingGuardMs, cooldownMs, events });
+    $('#tg-count').textContent = `${t.detected} detected · would fire: ${t.guardOff} with guard OFF, ${t.guardOn} with guard ON`;
+  };
+  const unsub = session.onGesture(async (g) => {
+    const atMs = performance.now() - started;
+    let idleMs: number | null;
+    if (source === 'helper') {
+      const res = await client.sendGesture(g.label, { dryRun: true });
+      idleMs = res.ok ? res.data.idleMs : null;
+    } else {
+      idleMs = Number.isFinite(lastPageInput) ? performance.now() - lastPageInput : NO_INPUT_IDLE_MS;
+    }
+    events.push({ atMs, label: g.label, idleMs });
+    showCount();
+  });
+  showCount();
+  const timer = setInterval(() => {
+    const el = (performance.now() - started) / 1000;
+    $('#tg-status').textContent = `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, '0')} of ${minutes}:00. Keep typing normally, no gestures!`;
+    if (el >= minutes * 60) finish();
+  }, 500);
+  const finish = () => {
+    clearInterval(timer);
+    unsub();
+    inputEvents.forEach((ev) => window.removeEventListener(ev, onInput, { capture: true }));
+    const mins = (performance.now() - started) / 60000;
+    if (mins > 0.05) {
+      const run: TypingGuardRun = { startedAt: new Date(Date.now() - mins * 60000).toISOString(), minutes: mins, source, typingGuardMs, cooldownMs, events };
+      results.typingGuard = [...(results.typingGuard ?? []), run];
+      const t = runTriggers(run);
+      $('#tg-status').textContent = `Done (${mins.toFixed(1)} min). Would-be triggers: ${t.guardOff} with the guard OFF, ${t.guardOn} with it ON.`;
+    } else $('#tg-status').textContent = 'Stopped too early to record.';
+    activeTest = null;
+    stopTest = null;
+    save();
+    setButtons();
+  };
+  stopTest = finish;
+  ($('#tg-stop') as HTMLButtonElement).onclick = finish;
+  setButtons();
 });
 
 // --- export ---------------------------------------------------------------------------------

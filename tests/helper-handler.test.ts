@@ -173,6 +173,9 @@ describe('helper request handling: gestures', () => {
     expect(r.body).toMatchObject({ result: 'dry_run', idleMs: 250, action: 'volume_up' });
     expect(s.scripts).toEqual([]);
     expect(s.h.state.lastFiredAtMs).toBeNull();
+    const unmapped = setup({ idle: 40, config: { mapping: { ...defaultConfig().mapping, pull: 'none' } } });
+    const r2 = await unmapped.h.handle(unmapped.req('POST', '/gesture', { gesture: 'pull', dryRun: true }));
+    expect(r2.body).toMatchObject({ result: 'dry_run', idleMs: 40, action: 'none' });
   });
 
   it('reports failures with the permission hint', async () => {

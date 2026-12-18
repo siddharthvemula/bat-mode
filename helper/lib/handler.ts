@@ -104,13 +104,18 @@ export function createHandler(deps: HandlerDeps) {
     const gesture = String(body.gesture);
     const c = deps.getConfig();
     const action = isControlGesture(gesture) ? c.mapping[gesture] : null;
+    if (body.dryRun === true) {
+      // Eval page: report the idle time for every gesture, whatever it's mapped to; never fire anything.
+      const idleMs = await readIdle();
+      state.lastIdleMs = idleMs;
+      return { result: 'dry_run', gesture, action, idleMs };
+    }
     if (!action || action === 'none') {
       record('info', `ignored: ${gesture} (not mapped to an action)`);
       return { result: 'unmapped', gesture, action, idleMs: null };
     }
     const idleMs = await readIdle();
     state.lastIdleMs = idleMs;
-    if (body.dryRun === true) return { result: 'dry_run', gesture, action, idleMs };
 
     const now = deps.now();
     const d = decideGesture({

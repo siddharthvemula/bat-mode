@@ -9,7 +9,7 @@ const device: DeviceInfo = {
 describe('evaluation Markdown report', () => {
   it('shows "pending real data" for everything before any test is run', () => {
     const md = evalMarkdown(emptyResults(device));
-    expect(md.match(/pending real data/g)).toHaveLength(5);
+    expect(md.match(/pending real data/g)).toHaveLength(7); // 5 original rows + 2 typing-guard rows
     expect(md).toContain('| Metric | Target | Result | Verdict |');
   });
 

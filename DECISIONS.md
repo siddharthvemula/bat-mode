@@ -265,3 +265,8 @@ local helper. The browser sonar and gesture detection are unchanged; only what h
   controlling the Mac by surprise. The token *is* remembered (localStorage via safe-storage).
 - **Keyboard-simulated gestures (keys 1-5) are never sent to the Mac;** only sonar gestures are.
 - **Token field** is a text input masked with `-webkit-text-security`, not `type=password`, so Chrome doesn't offer to save it as a site password.
+- **Typing false-trigger test is paired:** one typing recording per run, replayed with the guard OFF and ON through
+  the same `decideGesture` the helper uses, instead of two separate recordings. Same typing, same detector
+  behaviour, so the difference is due to the guard alone. Idle time comes from the helper's `dryRun` (macOS
+  HIDIdleTime, never fires an action) when connected, else from in-page key/mouse events (labelled in the report).
+  Results saved before this test existed load fine (`typingGuard` is optional).

@@ -4,6 +4,7 @@
  */
 
 import { falseTriggerSummary, latencyStats, markdownTable, pct, rangeSummary, type RangeTrial } from './metrics';
+import { runTriggers, typingGuardSummary, type TypingGuardRun } from './typing-guard';
 
 export interface DeviceInfo {
   laptop: string;
@@ -38,10 +39,12 @@ export interface EvalResults {
   falseTriggers: FalseTriggerRun[];
   latency: LatencySample[];
   range: RangeTrial[];
+  /** Desktop-control typing test (added later; missing in results saved before it existed). */
+  typingGuard?: TypingGuardRun[];
 }
 
 export function emptyResults(device: DeviceInfo): EvalResults {
-  return { kind: 'bat-mode-eval', version: 1, createdAt: new Date().toISOString(), device, falseTriggers: [], latency: [], range: [] };
+  return { kind: 'bat-mode-eval', version: 1, createdAt: new Date().toISOString(), device, falseTriggers: [], latency: [], range: [], typingGuard: [] };
 }
 
 const yesNo = (pass: boolean) => (pass ? 'PASS' : 'FAIL');
@@ -73,11 +76,31 @@ export function evalMarkdown(r: EvalResults): string {
     const row = range.find((x) => x.distanceCm === cm);
     rows.push([`Detection rate at ${cm} cm`, '>= 80%', row ? `${pct(row.rate, 0)} (${row.correct}/${row.trials}; ${row.wrong} wrong, ${row.missed} missed)` : 'pending real data', row ? yesNo(row.pass) : '–']);
   }
+  const tg = typingGuardSummary(r.typingGuard ?? []);
+  const rate = (s: { per10Min: number; per10MinCI: { lo: number; hi: number }; triggers: number }) =>
+    `${s.per10Min.toFixed(2)} (95% CI ${s.per10MinCI.lo.toFixed(2)}-${s.per10MinCI.hi.toFixed(2)}; ${s.triggers} in ${tg!.minutes.toFixed(1)} min)`;
+  if (tg) {
+    const enough = tg.minutes >= 30 ? '' : ' (needs >= 30 min to support the claim)';
+    rows.push(['Typing: would-be triggers / 10 min, guard OFF', '(baseline)', rate(tg.guardOff), '–']);
+    rows.push(['Typing: would-be triggers / 10 min, guard ON', '< 1', rate(tg.guardOn), yesNo(tg.guardOn.pass) + enough]);
+  } else {
+    rows.push(['Typing: would-be triggers / 10 min, guard OFF', '(baseline)', 'pending real data', '–']);
+    rows.push(['Typing: would-be triggers / 10 min, guard ON', '< 1', 'pending real data', '–']);
+  }
   out.push(markdownTable(['Metric', 'Target', 'Result', 'Verdict'], rows));
 
   if (r.falseTriggers.length) {
     out.push('', '**False triggers by activity**', '');
     out.push(markdownTable(['Activity', 'Minutes', 'Triggers', 'Per 10 min'], r.falseTriggers.map((x) => [x.activity, x.minutes.toFixed(1), x.events.length, (x.minutes ? (x.events.length * 10) / x.minutes : 0).toFixed(2)])));
+  }
+  if (tg && r.typingGuard) {
+    out.push('', '**Typing false-trigger test (desktop control)**: one recording per run, replayed with the typing guard OFF and ON (cooldown on in both).', '');
+    out.push(markdownTable(['Run', 'Idle source', 'Minutes', 'Guard / cooldown (ms)', 'Gestures detected', 'Would fire, guard OFF', 'Would fire, guard ON'],
+      r.typingGuard.map((run, i) => {
+        const t = runTriggers(run);
+        return [i + 1, run.source === 'helper' ? 'macOS (helper)' : 'this page only', run.minutes.toFixed(1), `${run.typingGuardMs} / ${run.cooldownMs}`, t.detected, t.guardOff, t.guardOn];
+      })));
+    if (tg.sources.includes('page')) out.push('', '"this page only" runs saw key presses only inside the eval page (helper not connected), so they only cover typing in that box.');
   }
   if (r.latency.length) {
     const alg = latencyStats(r.latency.map((x) => x.algorithmicMs));
