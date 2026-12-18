@@ -164,12 +164,33 @@ export class AudioEngine implements FrameSource {
     const track = this.stream.getAudioTracks()[0];
     const settings = track.getSettings();
 
-    // Run the AudioContext at the mic's own rate: Firefox refuses to mix rates,
-    // and resampling would only add latency and filtering near the top of the band.
-    try {
-      this.ctx = new AudioContext({ latencyHint: 'interactive', ...(settings.sampleRate ? { sampleRate: settings.sampleRate } : {}) });
-    } catch {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    // Run the AudioContext at the mic's own rate: resampling would only add latency and filtering
+    // near the top of the band, and Firefox cannot connect a mic to a context at a different rate
+    // (Mozilla bug 1674892). Firefox may not report the mic rate, so try a few rates until one connects.
+    const candidates = [settings.sampleRate, undefined, 48000, 44100].filter((v, i, a) => a.indexOf(v) === i);
+    let source: MediaStreamAudioSourceNode | null = null;
+    let lastErr: unknown = null;
+    for (const rate of candidates) {
+      let c: AudioContext;
+      try {
+        c = new AudioContext({ latencyHint: 'interactive', ...(rate ? { sampleRate: rate } : {}) });
+      } catch (err) {
+        lastErr = err;
+        continue;
+      }
+      try {
+        source = c.createMediaStreamSource(this.stream);
+        this.ctx = c;
+        break;
+      } catch (err) {
+        lastErr = err;
+        await c.close().catch(() => undefined);
+      }
+    }
+    if (!this.ctx || !source) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
+      throw new MicError(`Could not connect the microphone to the audio engine (${(lastErr as Error)?.message ?? 'unknown error'}). Try Chrome.`, lastErr);
     }
     const ctx = this.ctx;
     await ctx.resume();
@@ -195,7 +216,6 @@ export class AudioEngine implements FrameSource {
     this.master.connect(ctx.destination);
 
     // Input graph.
-    const source = ctx.createMediaStreamSource(this.stream);
     this.sinkGain = ctx.createGain();
     this.sinkGain.gain.value = 0; // keeps the capture node "pulled" by the graph without making sound
     this.sinkGain.connect(ctx.destination);
@@ -205,7 +225,9 @@ export class AudioEngine implements FrameSource {
       await ctx.audioWorklet.addModule(url);
       URL.revokeObjectURL(url);
       const node = new AudioWorkletNode(ctx, 'bat-capture', {
-        numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit',
+        // 'max' keeps the mic's own channels; the worklet reads channel 0 only. Forcing 1 channel would
+        // average a stereo mic's two capsules, which can partly cancel a 1.7 cm-wavelength 20 kHz tone.
+        numberOfInputs: 1, numberOfOutputs: 1, channelCountMode: 'max',
         processorOptions: { chunkSize: 1024 },
       });
       node.port.onmessage = (e: MessageEvent<Float32Array>) => this.onChunk(e.data);

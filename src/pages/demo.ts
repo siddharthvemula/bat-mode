@@ -185,6 +185,7 @@ modeSeg.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
 function applyMode(mode: ToneMode): void {
   try {
     if (session.running) session.setMode(mode);
+    else session.mode = mode; // keeps the gesture-mapping text right while stopped
     currentMode = mode;
   } catch (err) {
     bar.setStatus(err instanceof Error ? err.message : String(err), 'warn');

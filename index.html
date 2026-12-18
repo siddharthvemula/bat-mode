@@ -87,7 +87,7 @@
         </div>
         <div class="grid two" style="margin-top:1rem">
           <div class="notice"><strong>Hearing note.</strong> Some children, teenagers and pets (dogs, cats) can faintly hear 17-21 kHz tones. The volume starts low; use the slider, and press <span class="kbd">Esc</span> or <strong>Stop</strong> any time.</div>
-          <div class="notice"><strong>Browser support.</strong> Built and tested first for Chrome on a Mac. Firefox and Safari should work but haven't been checked on real hardware yet; Safari may ignore some microphone settings. The hardware test page shows exactly what your browser applied.</div>
+          <div class="notice"><strong>Browser support.</strong> Built for <strong>Chrome or Edge on a laptop</strong>. Not yet checked on real hardware: <strong>Firefox</strong> can't connect a microphone to audio running at a different sample rate (Bat Mode tries several rates to work around this); <strong>Safari</strong> has not implemented turning off automatic gain control, and a WebKit bug reports a microphone low-pass filter that can't be disabled, which would remove the tone. If the <a href="./test.html">hardware test</a> fails in Safari or Firefox, try Chrome. Needs <code>https://</code> or <code>localhost</code> (browsers only allow the mic there).</div>
         </div>
         <p style="margin-top:1rem">Want to go further? <a href="./test.html">Test your hardware</a> · <a href="./collect.html">record training data</a> · <a href="./train.html">train a model</a> · <a href="./eval.html">evaluate it</a>.</p>
       </section>

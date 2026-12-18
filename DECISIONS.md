@@ -192,3 +192,16 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
 - **Results accumulate in localStorage** (try/catch) across runs and export as JSON plus a Markdown table with PASS/FAIL per
   EVAL_PLAN target; untested rows say "pending real data". Unsupported hardware is shown prominently so it gets
   reported as a failure rather than dropped.
+
+## Phase 9: polish, docs, deploy prep
+- **Browser notes are grounded in bug trackers, not guesses:** Firefox can't connect a mic stream to an AudioContext at a
+  different sample rate (Mozilla bug 1674892) and may ignore the requested rate, so the engine now tries the mic's
+  reported rate, the browser default, 48 kHz and 44.1 kHz until a connection succeeds. Safari hasn't implemented
+  disabling auto gain control (WebKit bug 204444), and a WebKit bug report (192932) describes a mic low-pass filter that
+  can't be disabled. Both are stated on the landing page and in the README as unverified on real hardware.
+- **Mic channel:** the capture worklet reads the mic's first channel instead of letting the browser average a stereo mic
+  down to mono. At 20 kHz the wavelength is ~1.7 cm, so averaging two capsules can partly cancel the tone.
+- **README results table is all "pending real data"**; synthetic test coverage is listed separately and labelled synthetic.
+- **No deploy from here:** Vercel needs Sid's login. `vercel.json` is ready (Vite preset, `npm run build`, `dist`), and the
+  steps are in HUMAN_TODO.md.
+- **MIT license** added (package.json already declared MIT).
