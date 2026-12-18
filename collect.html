@@ -1,3 +1,89 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Bat Mode</title></head>
-<body><p>Bat Mode: under construction (collect).</p></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bat Mode: collect training data</title>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <h1>Collect training data</h1>
+        <p class="lede">Record labelled examples of each gesture so a model can learn them. The page tells you which gesture to do, counts down 3-2-1, then records for about 1.5 seconds.</p>
+        <div class="notice"><strong>Your recordings stay in this browser</strong> until you click Export. What's stored is a small picture of the sonar echo (a spectrogram), not sound, and voices can't be recovered from it. Use a code like <code>P01</code> instead of your real name.</div>
+      </section>
+
+      <div class="grid two">
+        <section class="card">
+          <h2>1. Start the sonar</h2>
+          <p>Click <strong>Start</strong> at the top and allow the microphone. If this laptop hasn't been calibrated yet, it takes about 6 seconds to find the best tone (keep still).</p>
+          <div id="cal-status" class="muted">Not started.</div>
+        </section>
+
+        <section class="card">
+          <h2>2. Describe this session</h2>
+          <p class="muted" style="margin-top:-0.3rem">A session is one person, on one laptop, in one room, at one distance. Training is checked on sessions it has never seen, so honest labels here matter.</p>
+          <div class="grid" style="grid-template-columns:1fr 1fr;gap:0.6rem">
+            <label class="field">Person ID (no real names)<input type="text" id="f-person" placeholder="P01" /></label>
+            <label class="field">Laptop model<input type="text" id="f-laptop" placeholder="MacBook Air M2 13-inch" /></label>
+            <label class="field">Room<input type="text" id="f-room" placeholder="Dorm room" /></label>
+            <label class="field">Hand distance (cm)<input type="number" id="f-distance" value="25" min="5" max="100" /></label>
+            <label class="field">Mode<select id="f-mode"><option value="mono">Mono (push, pull, double tap)</option><option value="stereo">Stereo two-tone (+ swipes)</option></select></label>
+            <label class="field">Target per gesture<input type="number" id="f-target" value="60" min="5" max="500" /></label>
+          </div>
+          <label class="field" style="margin-top:0.6rem">Notes (optional)<input type="text" id="f-notes" placeholder="e.g. fan running, sitting on couch" /></label>
+          <div class="row" style="margin-top:0.8rem"><button class="primary" id="new-session" disabled>Create session</button><span id="session-label" class="muted"></span></div>
+        </section>
+      </div>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>3. Guided gesture recording</h2>
+        <p class="muted">Gestures come in a shuffled order, so every gesture gets recorded throughout the session (not all pushes first). Press <span class="kbd">Space</span> to pause or resume. If you did the wrong gesture, click "Discard last".</p>
+        <div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1rem">
+          <div>
+            <div class="muted" id="trial-count">–</div>
+            <div class="big-label" id="trial-gesture">Ready</div>
+            <p id="trial-instructions" style="min-height:3.2em"></p>
+            <div class="big-label" id="trial-countdown" style="color:var(--accent);min-height:1.2em"></div>
+            <div class="meter" style="margin:0.4rem 0"><div id="trial-meter"></div></div>
+            <div id="trial-result" class="muted" style="min-height:1.5em"></div>
+            <div class="row" style="margin-top:0.6rem">
+              <button class="primary" id="guided-start" disabled>Start guided recording</button>
+              <button id="guided-pause" disabled>Pause</button>
+              <button id="discard" disabled>Discard last</button>
+            </div>
+          </div>
+          <div>
+            <table><thead><tr><th>Gesture</th><th class="num">Recorded</th><th style="width:40%">Progress</th></tr></thead><tbody id="progress"></tbody></table>
+            <p class="muted" id="missed" style="margin-top:0.5rem"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>4. "Nothing" recording (normal activity)</h2>
+        <p>The model also needs to learn what is <em>not</em> a gesture. Start this and just carry on normally for a few minutes: type, talk, play music, have someone walk past. Every time the sonar notices motion, that moment is saved as a "nothing" example.</p>
+        <div class="row">
+          <label class="field">Activity<select id="n-activity"><option value="typing">Typing</option><option value="talking">Talking</option><option value="music">Music playing</option><option value="walking_past">Someone walking past</option><option value="eating">Eating / drinking</option><option value="other">Other</option></select></label>
+          <label class="field">Minutes<input type="number" id="n-minutes" value="3" min="1" max="60" style="width:6rem" /></label>
+          <button class="primary" id="n-start" disabled>Start "nothing" recording</button>
+          <button id="n-stop" disabled>Stop</button>
+        </div>
+        <p id="n-status" class="muted" style="margin-top:0.6rem"></p>
+      </section>
+
+      <section class="card" style="margin-top:1rem">
+        <h2>5. Your saved data</h2>
+        <div id="storage-status"></div>
+        <table><thead><tr><th>Session</th><th>Person</th><th>Laptop</th><th>Room</th><th>Mode</th><th class="num">Samples</th><th></th></tr></thead><tbody id="sessions"></tbody></table>
+        <div class="row" style="margin-top:0.8rem">
+          <button id="export-all">Export all as JSON</button>
+          <label class="btn" style="display:inline-block">Import JSON <input type="file" id="import" accept="application/json,.json" multiple hidden /></label>
+          <span id="io-status" class="muted"></span>
+        </div>
+        <p class="muted" style="margin-top:0.6rem">Exporting is your backup: browser storage can be wiped when you clear site data. Exported files are ignored by git (see <code>.gitignore</code>) so personal data doesn't get committed by accident.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/pages/collect.ts"></script>
+  </body>
+</html>

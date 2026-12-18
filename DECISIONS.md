@@ -120,3 +120,28 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
 - **Detection is paused during the sweep** (the sweep tones would otherwise look like huge motion), and the reference
   spectrum is relearned when sensing starts.
 - A "Recalibrate" button forces a new sweep (e.g. after moving to a different room or plugging in speakers).
+
+## Phase 6: data collection
+- **What a sample stores:** 40 frames x 41 bins x (1 or 2 carriers) of *excess dB over the room reference*, which is
+  exactly what both detectors see live. Quantised to 0.2 dB steps (0-51 dB) as bytes, base64 in JSON, so a mono sample
+  is about 2.2 KB. Raw audio is never stored, so speech can't be recovered from the dataset.
+- **40 frames (~853 ms), not 32 (~683 ms):** a double tap (~600 ms) plus the 100 ms end-of-episode wait didn't fit in 32 frames.
+- **Window alignment = the live decision point.** At collection time the shared `EpisodeSegmenter` runs over each
+  trial (pre-roll + 1.6 s recording); the window is the 40 frames *ending where the most energetic episode closed*.
+  Live, the model is called exactly when an episode closes, on the 40 frames ending at that frame. Same function,
+  same alignment, so there is no train/serve mismatch.
+- **Missed gestures are kept, not redone.** If a gesture trial produced no episode, it's saved with
+  `source: "no_episode"`. Evaluation counts it as "nothing" for both detectors, because the shared segmenter never
+  triggered. Letting users redo misses would quietly drop the hardest examples and inflate recall.
+- **"Discard last"** exists for genuine mistakes (wrong gesture). Discards are counted in the session metadata for transparency.
+- **Interleaved, shuffled schedule:** each block has every class once in random order and no class repeats back-to-back.
+  Recording all pushes first would let a model learn time-in-session (fatigue, drift) instead of gestures.
+- **Long "nothing" mode** saves every episode the segmenter closes during normal activity (typing, talking, music,
+  someone walking past) as a hard negative, tagged with the activity, and logs minutes recorded per activity.
+  Quiet stretches aren't saved: the model is never asked about frames without an episode.
+- **No rule-detector feedback during collection** (only "saved" / "no motion detected"), so the person isn't nudged
+  toward gestures the baseline happens to recognise, which would bias the comparison.
+- **Session key for splitting = person + laptop + room** (case and whitespace normalised). Repeat sessions in the same
+  setup collapse into one group, so they can never straddle train and test.
+- **Storage:** IndexedDB (localStorage's ~5 MB is too small), every call in try/catch, automatic memory fallback with a
+  visible "export before leaving" warning. Exported `bat-mode-*.json` files are git-ignored.
