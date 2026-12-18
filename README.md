@@ -10,7 +10,7 @@ Touchless control helps when your hands are busy or messy: stepping through a re
 
 ## Privacy and safety
 
-- **Audio never leaves your device.** All processing happens inside the browser tab. There is no server, account or upload. Training data stores only a small spectrogram of the echo around the tone, not sound, so speech can't be recovered from it.
+- **Audio never leaves your device.** All processing happens inside the browser tab. There is no server, account or upload. Training data stores only a small spectrogram of the echo around the tone, not sound, so speech can't be recovered from it. The optional [desktop helper](#control-your-mac) runs on your own laptop and receives only gesture names (like `push`), never audio.
 - **Hearing:** the tone is near-ultrasonic (17-21 kHz, chosen per laptop, preferring ≥ 19 kHz). Most adults can't hear it, but some children, teenagers and pets can faintly hear these frequencies. The volume starts low (gain 0.1), and the Stop button and the Esc key always silence it immediately.
 
 ## How it works
@@ -63,13 +63,17 @@ flowchart LR
 | `src/data/*` | Dataset format, IndexedDB store, JSON import/export, group-based splits |
 | `src/eval/*` | Metrics (confusion matrix, macro accuracy/F1, bootstrap CIs, Poisson CIs, latency, range) and reports |
 | `src/viz/*` | Live spectrogram, velocity trace, spectrum plot |
+| `src/desktop/*` | Desktop control: protocol shared with the helper, typing guard + cooldown, helper client, event log |
+| `src/ui/desktop-panel.ts` | The "Desktop control" panel on the Live demo page |
+| `helper/` | Local Mac helper (Node built-ins only): `server.ts` (HTTP on 127.0.0.1), `system.ts` (the only module that runs osascript/ioreg/pgrep), `lib/*` (pure, tested logic) |
+| `scripts/start.ts` | `npm run start`: Vite + helper together |
 | `index.html`, `test.html`, `collect.html`, `train.html`, `eval.html` | The five pages |
 
 Design choices and the reasons for them are logged in [DECISIONS.md](DECISIONS.md).
 
 ## Run it locally
 
-You need [Node.js](https://nodejs.org) 18 or newer (`node -v` to check).
+You need [Node.js](https://nodejs.org) 22.18 or newer (`node -v` to check). The desktop helper runs TypeScript directly with Node's built-in type stripping, which needs 22.18+.
 
 ```bash
 git clone https://github.com/siddharthvemula/bat-mode.git
@@ -80,18 +84,58 @@ npm run dev        # starts a local server; open the URL it prints (http://local
 
 Click **Start**, allow the microphone, and keep still for a few seconds while it calibrates. On a Mac, if the browser never asks for the mic, enable your browser in **System Settings → Privacy & Security → Microphone**. In Control Center, set **Mic Mode** to *Standard* (Voice Isolation erases the tone).
 
-Other commands: `npm test` (unit tests), `npm run build` (type-check + production build into `dist/`), `npm run preview` (serve the build).
+Other commands: `npm run start` (web app + [desktop helper](#control-your-mac) together), `npm run helper` (helper only), `npm test` (unit tests), `npm run build` (type-check + production build into `dist/`), `npm run preview` (serve the build).
 
 ## The workflow
 
 1. **Hardware test** (`test.html`): sweeps 17-21 kHz in 500 Hz steps and gives a PASS/WEAK/FAIL table and a verdict ("supported at X Hz"). Then a wave test checks that your hand's echo shows up, and an optional per-speaker stereo check.
 2. **Collect data** (`collect.html`): guided trials (gesture name → 3-2-1 → 1.6 s recording) in a shuffled, balanced order, plus long "nothing" recordings during normal activity (typing, talking, music, someone walking past). Each sample is a 40-frame × 41-bin excess-dB window per carrier, quantised to 0.2 dB (≈ 2.2 KB mono), with session metadata (person ID, laptop, room, distance). Data stays in IndexedDB until you export JSON.
 3. **Train** (`train.html`): import one or more JSON files. Data is split **by group (person + laptop + room), never by window**, with an independent leakage check. Standardisation uses training statistics only, early stopping and the "nothing" threshold use validation only, and rule thresholds can be tuned on training groups only so the baseline gets a fair fight. Results show both detectors on the **same** test set: per-class recall and precision, macro accuracy and macro-F1, side-by-side confusion matrices, bootstrap CIs and a paired CI of the difference. Leave-one-group-out cross-validation is also available. The model saves to the browser (for the live demo) or as downloadable files.
-4. **Evaluate** (`eval.html`): live false-trigger test, latency test and 10/25/50 cm range test, exported as JSON and as a Markdown table for this README.
+4. **Evaluate** (`eval.html`): live false-trigger test, latency test, 10/25/50 cm range test and the desktop-control typing test (guard OFF vs ON), exported as JSON and as a Markdown table for this README.
 
 ### Data collection plan (see [EVAL_PLAN.md](EVAL_PLAN.md) §3)
 
 At least 3 people × 2 rooms × 2 laptops, 6+ sessions. Each session: 60 samples per gesture (mono ≈ 22 minutes, stereo ≈ 34 minutes at ~5.4 s per trial) plus ≥ 5 minutes of "nothing" activity.
+
+## Control your Mac
+
+Gestures can control the Mac itself, not just the demos in the page: volume, Spotify / Apple Music, scrolling and
+slides. A small **local helper** (`helper/`, Node built-ins only, no install beyond `npm install`) receives gesture
+names from the page and performs the action with macOS's `osascript`. It's designed for **typing distance** (laptop
+within 1-2 feet). macOS only.
+
+| Gesture | Default Mac action |
+|---|---|
+| Push | Volume up 10% |
+| Pull | Volume down 10% |
+| Double tap | Play / pause (Spotify if it's running, otherwise Apple Music; if neither is running, nothing happens) |
+| Swipe right *(stereo mode)* | Next track |
+| Swipe left *(stereo mode)* | Previous track |
+
+Every gesture can be set to any of: volume up / down, mute toggle, play / pause, next / previous track, scroll down / up (Page Down / Page Up in the frontmost app), next / previous slide (→ / ← key), or do nothing. The mapping is saved in `helper/config.json`. Each fired action shows a macOS
+notification (toggle on the page).
+
+**Start it**
+1. `npm run start` (Vite and the helper together). Or keep `npm run dev` running and run `npm run helper` in a second terminal.
+2. The helper prints a **token** (64 letters/digits) in the terminal, inside a box. A new one is made every start.
+3. Open http://localhost:5173, scroll to **Desktop control**, paste the token and click **Connect**. The status turns to "connected".
+4. Click **Start** at the top (sonar on), then flip **Send gestures to my Mac** ON. It always starts OFF.
+5. Keep the tab open (you can switch to other apps). macOS will ask for permissions the first time; see [HUMAN_TODO.md](HUMAN_TODO.md).
+
+**Typing guard.** Before firing anything, the helper asks macOS how long it has been since the last keyboard or
+trackpad input (`ioreg -c IOHIDSystem`, `HIDIdleTime`). If that was less than **1200 ms** ago, the gesture is ignored and
+logged as `suppressed: typing`: your hands moving over the keyboard can look like a gesture to sonar, but they also
+press keys. If the idle time can't be read, gestures are ignored rather than risked. Actions are also at least
+**800 ms** apart (cooldown). Both numbers are adjustable on the page. The helper ignores its own Page Down / arrow presses
+when judging "typing". The eval page's typing test measures how many would-be triggers the guard removes.
+
+**Security model.**
+- **This Mac only:** the helper listens on `127.0.0.1:47651`, so other devices on your network can't connect.
+- **Token:** every request must carry the per-run random token (compared in constant time). It's printed in the terminal and saved to `helper/.token` (owner-only permissions, git-ignored), and it's never put in a URL.
+- **Origin allowlist:** only pages served from exactly `http://localhost:5173` are accepted. Add your Vercel URL to `allowedOrigins` in `helper/config.json`, or set `BAT_MODE_ORIGINS=https://your-app.vercel.app`. The web page can't change this list.
+- **Host header check:** blocks DNS-rebinding tricks.
+- **Fixed action list:** requests name an action from a fixed list. Every AppleScript is a constant in the code, run via `execFile` with absolute paths (no shell). Bodies over 4 KB are rejected.
+- **Starts OFF:** the page's switch is OFF on every load.
 
 ## Results
 
@@ -133,11 +177,12 @@ What this does and doesn't show:
 
 ### What the unit tests verify (synthetic signals only)
 
-147 Vitest tests run on **synthetic** 48 kHz signals (carrier + weaker Doppler-shifted echo + noise) and pure functions. They show the maths and logic are correct. They do **not** show real-world accuracy.
+222 Vitest tests run on **synthetic** 48 kHz signals (carrier + weaker Doppler-shifted echo + noise) and pure functions. They show the maths and logic are correct. They do **not** show real-world accuracy.
 
 - FFT matches a naive DFT and satisfies Parseval's theorem. Hann-window leakage is more than 60 dB down 10 bins from an off-bin tone.
 - Echo shifts of ±47, ±58, ±100 and ±175 Hz are estimated within ±1 bin with the correct sign, at FFT 4096 and 2048. Velocity matches v = Δf·c/(2f₀) within one bin (~0.1 m/s). Carrier + noise only gives no detections. Echoes 40 dB below the carrier are still detected, and long gestures aren't absorbed into the reference.
 - The rule detector classifies synthetic push, pull and double tap correctly, rejects continuous movement, and respects debounce and refractory timing. In stereo, left-tone-then-right-tone gives swipe right (and the reverse gives swipe left) across 3 carrier pairs and 3 speeds.
+- Desktop helper: origin/token/Host checks, every AppleScript, the typing guard and cooldown, Spotify-then-Music choice, config validation, and a real HTTP server on a random port with fake macOS calls. Real macOS actions and permission prompts are **not** exercised by tests.
 - Group splits never leak across 50 seeds, standardisation stats depend only on training data, and the "nothing" threshold is picked on validation. Metrics are checked against hand-computed confusion matrices, known Poisson intervals and bootstrap behaviour.
 
 ## Limitations
@@ -149,6 +194,7 @@ What this does and doesn't show:
 - **Browsers:** built for Chrome and Edge. Firefox can't mix sample rates between mic and audio engine (worked around by trying several rates). Safari hasn't implemented turning off auto gain, and a WebKit bug report describes a mic low-pass filter that can't be disabled. Neither has been verified on real hardware yet.
 - **Latency measurement** excludes OS audio input latency, which JavaScript can't observe.
 - **Pets and young people** may hear the tone.
+- **Desktop control** is macOS-only. It needs the tab to stay open with the tone playing (Chrome doesn't throttle audible tabs; not yet verified on real hardware). The typing guard only looks backwards in time, so a gesture detected just *before* you start typing can still fire.
 - Synthetic test results say nothing about real-world performance. Real results are pending.
 
 ## Prior art

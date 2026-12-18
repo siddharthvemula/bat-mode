@@ -32,7 +32,8 @@ export function mountDesktopPanel(root: HTMLElement, session: LiveSession): Desk
     </div>
     <p class="muted" style="margin-top:0.4rem">Gestures can also control your Mac (volume, music, scrolling, slides) through a small helper program that runs on this laptop only.
       Start it with <code>npm run start</code> (or <code>npm run helper</code> in a second terminal), paste the token it prints, then turn the switch on.
-      A <strong>typing guard</strong> ignores gestures for a moment after you use the keyboard or trackpad, so typing can't trigger actions.</p>
+      A <strong>typing guard</strong> ignores gestures for a moment after you use the keyboard or trackpad, so typing can't trigger actions.
+      Only gesture names (like "push") are sent to the helper; audio never leaves this tab.</p>
     <div class="notice warn"><strong>Keep this tab open; you can switch to other apps.</strong> Chrome keeps a tab running while it plays sound, so keep the tone volume above 0. Swipes need Stereo two-tone mode.</div>
     <div class="grid two">
       <div style="display:flex;flex-direction:column;gap:0.7rem">
