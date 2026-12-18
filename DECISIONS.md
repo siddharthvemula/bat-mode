@@ -179,3 +179,16 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
   accuracy is not a performance claim. The project itself still loads TF.js only from the CDN.
 - **No Subresource Integrity hash on the CDN script yet:** computing it means downloading the file. Listed as optional
   hardening in HUMAN_TODO.md.
+
+## Phase 8: evaluation
+- **False-trigger test** runs the full live pipeline (same segmenter, gate and detector as the demo) and logs triggers by
+  activity. Changing the activity mid-run starts a new segment, so per-activity rates are available. Results report
+  the 95% Poisson interval and flag runs under 30 minutes as too short to support "< 1 per 10 min".
+- **Latency** = `performance.now()` inside the action handler minus the estimated capture time of the last motion
+  frame. The audio-clock part (end-of-gesture wait + frame timing) is reported separately. OS input latency is out
+  of reach from JavaScript and stated as excluded.
+- **Range test** prompts N trials at 10, 25 and 50 cm. Success = the expected gesture is the first one fired within a
+  2.2 s window after "Go". A wrong gesture and a miss are counted separately.
+- **Results accumulate in localStorage** (try/catch) across runs and export as JSON plus a Markdown table with PASS/FAIL per
+  EVAL_PLAN target; untested rows say "pending real data". Unsupported hardware is shown prominently so it gets
+  reported as a failure rather than dropped.
