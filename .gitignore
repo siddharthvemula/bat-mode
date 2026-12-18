@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+# Exported data / results / models (keep the repo small and personal data private)
+bat-mode-*.json
+data/
+exports/
+*.weights.bin
+.vite/
+coverage/
