@@ -8,6 +8,7 @@ import { LiveSession, type LiveGesture } from '../live';
 import { loadModelFromBrowser, loadModelFromFiles, makeModelClassifier, modelCompatibility, type ModelMeta } from '../gestures/model';
 import type { Tf } from '../gestures/tf-loader';
 import { RecipeDemo, SlidesDemo, TimerDemo } from '../ui/demos';
+import { mountDesktopPanel } from '../ui/desktop-panel';
 import { $, createControlBar, escapeHtml, mountFooter, mountHeader } from '../ui/shell';
 import { Spectrogram, VelocityTrace } from '../viz/spectrogram';
 
@@ -233,8 +234,12 @@ function showGesture(label: GestureLabel, confidence: number | null, reason: str
   while (historyEl.children.length > 6) historyEl.lastElementChild?.remove();
 }
 
+// Desktop control: sonar gestures can also drive the Mac through the local helper (off by default).
+const desktop = mountDesktopPanel($('#desktop-control'), session);
+
 session.onGesture((g: LiveGesture) => {
   dispatcher.dispatch(g.label);
+  desktop.handleGesture(g.label); // keyboard-simulated gestures (below) are never sent to the Mac
   const latency = performance.now() - g.energyEndWallMs;
   trace.mark(GESTURE_LABELS[g.label]);
   showGesture(g.label, g.confidence, g.reason, latency, g.detector);

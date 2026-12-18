@@ -251,3 +251,17 @@ local helper. The browser sonar and gesture detection are unchanged; only what h
 - **`npm run start`** starts Vite, then the helper once Vite is ready, so the token banner is printed last. Ctrl+C or
   either process exiting stops both. Extra args go to Vite.
 - **Fetch URL `http://127.0.0.1:47651`, not `localhost`:** the helper listens on IPv4 only, and `localhost` can resolve to `::1` first.
+- **Background tab: what detection relies on.** Audio frames reach the detector through the AudioWorklet's
+  `port.onmessage`, handled synchronously on the main thread. Detection uses no `setTimeout`, `setInterval` or
+  `requestAnimationFrame` (only the spectrogram drawing uses rAF, and it simply pauses while hidden). Chrome
+  throttles timers and stops rAF in background tabs, but it **does not throttle or freeze tabs that are playing
+  audio**, and the continuous tone makes the tab audible to Chrome. So nothing extra (no silent-audio hacks, no Web
+  Locks, no Service Worker) was added. Consequences: the tone volume must stay above 0, and the tab must stay open
+  (it can be behind other apps or windows). This is **not verified on real hardware**. The panel measures it: when
+  the tab comes back to the foreground after more than 3 s, it logs how many audio frames were processed while
+  hidden versus how many the elapsed time implies (≥ 90% = "kept running"). Status polling uses `setInterval`
+  (throttled in the background); that only affects the status line, never gesture sending.
+- **The ON/OFF switch always starts OFF** on page load (not remembered), so reopening the page never starts
+  controlling the Mac by surprise. The token *is* remembered (localStorage via safe-storage).
+- **Keyboard-simulated gestures (keys 1-5) are never sent to the Mac;** only sonar gestures are.
+- **Token field** is a text input masked with `-webkit-text-security`, not `type=password`, so Chrome doesn't offer to save it as a site password.
