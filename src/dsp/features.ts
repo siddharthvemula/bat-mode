@@ -37,7 +37,12 @@ export interface FeatureOptions {
   /** Noise floor is the median power in a ring this many bins away from the carrier. */
   noiseInner: number;
   noiseOuter: number;
-  /** Reference update rates: fast while still, very slow while moving (so gestures are not absorbed). */
+  /**
+   * Reference update rates. Bins that look normal track the room quickly (linear EMA, refAlphaStill).
+   * Bins currently above threshold (likely a hand) update very slowly in the log domain (refAlphaMotion),
+   * so a gesture is not absorbed into the reference, but a permanent change (laptop moved) still
+   * fades in after a couple of seconds.
+   */
   refAlphaStill: number;
   refAlphaMotion: number;
   /** Frames used to build the first reference before motion detection is allowed. */
@@ -53,7 +58,7 @@ export const DEFAULT_FEATURE_OPTIONS: FeatureOptions = {
   noiseInner: 30,
   noiseOuter: 60,
   refAlphaStill: 0.05,
-  refAlphaMotion: 0.005,
+  refAlphaMotion: 0.002,
   warmupFrames: 12,
 };
 
@@ -119,11 +124,27 @@ export function noiseFloor(power: ArrayLike<number>, centerBin: number, inner: n
   return median(vals);
 }
 
-/** Exponential moving average of the band (linear power). Returns a new array. */
-export function updateReference(ref: Float32Array | null, band: Float32Array, alpha: number): Float32Array {
+/**
+ * Update the "still room" reference spectrum. Returns a new array (pure).
+ *
+ * Per bin: if the bin is within `thresholdDb` of the reference it is treated as
+ * background and averaged in linearly with weight `alphaStill`. If it is above
+ * threshold (probably motion) it moves toward the new value only very slowly,
+ * and in the log domain so a 30 dB echo can't drag the reference up in a few
+ * frames. Pass alphaStill = alphaMotion = alpha and thresholdDb = Infinity for a plain EMA.
+ */
+export function updateReference(
+  ref: Float32Array | null, band: Float32Array, alphaStill: number,
+  alphaMotion = alphaStill, thresholdDb = Infinity,
+): Float32Array {
   if (!ref) return Float32Array.from(band);
   const out = new Float32Array(band.length);
-  for (let i = 0; i < band.length; i++) out[i] = (1 - alpha) * ref[i] + alpha * band[i];
+  const thrLin = Math.pow(10, thresholdDb / 10);
+  for (let i = 0; i < band.length; i++) {
+    const r = ref[i] > 0 ? ref[i] : 1e-20;
+    const p = band[i] > 0 ? band[i] : 1e-20;
+    out[i] = p > r * thrLin ? r * Math.pow(p / r, alphaMotion) : (1 - alphaStill) * r + alphaStill * p;
+  }
   return out;
 }
 
@@ -275,9 +296,10 @@ export class FeatureExtractor {
         excess = new Float32Array(band.length);
         features = { ...ZERO_FEATURES };
       }
-      // During warm-up use a running mean (alpha = 1/n) so the reference converges fast.
-      const alpha = !warm ? 1 / (this.framesSeen + 1) : features.moving ? o.refAlphaMotion : o.refAlphaStill;
-      this.refs[ci] = updateReference(ref, band, alpha);
+      // During warm-up use a plain running mean (alpha = 1/n) so the reference converges fast.
+      this.refs[ci] = !warm
+        ? updateReference(ref, band, 1 / (this.framesSeen + 1))
+        : updateReference(ref, band, o.refAlphaStill, o.refAlphaMotion, o.thresholdDb);
       return { f0, centerBin, band, excess, features, carrierDb, noiseDb, snrDb: carrierDb - noiseDb };
     });
     this.framesSeen++;

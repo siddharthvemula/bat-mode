@@ -48,3 +48,33 @@ A running log of choices made while building Bat Mode, and why. Newest at the bo
   (a laptop with one speaker would pass both channels); this is documented as a limitation.
 - **Default volume 20% of the slider = gain 0.1 (slider max = gain 0.5)**, so even at 100% we stay 6 dB below
   digital full scale. Esc and leaving the page always stop the tone.
+
+## Phase 2: DSP core
+- **Motion = energy above a learned "still room" reference, not above a fixed threshold.** The direct-path tone
+  is 50-90 dB above the noise floor, so even with a Hann window its leakage dominates the bins next to it. A
+  per-bin reference spectrum (learned during the first ~12 frames, then tracked) cancels leakage and static
+  reflections; whatever sticks out above it is motion. A bin counts when it is >= 10 dB above the reference
+  (for noise-only bins that's a ~0.005% chance per bin per frame), and a frame counts as moving when the summed
+  excess over threshold reaches 6 dB-bins, which a single noisy bin almost never does.
+- **Per-bin gated reference update.** Normal bins update quickly (linear EMA, alpha 0.05). Bins above threshold
+  (probably a hand) update with alpha 0.002 in the log domain. A linear EMA would let a strong 20 dB echo drag the
+  reference up ~15 dB within one second and erase a slow gesture. A permanent change (laptop moved) still fades into the reference within a
+  couple of seconds, and the engine resets the reference on volume or carrier changes.
+- **Guard band of +-2 bins** around the carrier is ignored (Hann main lobe). Smallest detectable shift is
+  therefore ~3 bins = 35 Hz = 0.3 m/s at 20 kHz with FFT 4096 (0.6 m/s with FFT 2048), which matches the bottom of
+  the expected gesture speed range.
+- **One feature function for live audio and stored windows.** `featuresFromExcess()` only needs the excess-dB band.
+  Training windows store exactly that, so the rule baseline and the CNN are evaluated on identical inputs.
+- **Shift estimate = strongest excess bin + parabolic interpolation**, signed (+ = approaching). Velocity =
+  shift * c / (2 f0). Synthetic tests: within +-1 bin for +-47..175 Hz shifts, at FFT 4096 and 2048.
+- **Rule detector = episode segmentation + classification + gate.** An episode closes after 100 ms of quiet, so
+  algorithmic latency is about 100-120 ms; this is the debounce. Classification:
+  stereo lag between the two carriers' energy centroids (>= 60 ms) -> swipe; >= 2 approach segments in
+  an alternating pattern -> double tap; approach/recede energy ratio >= 1.8 -> push/pull; otherwise "nothing".
+  Episodes shorter than 3 active frames or longer than 1.5 s are "nothing". 400 ms refractory period after
+  each gesture, measured from firing to the next episode's start, so the hand coming back after a push doesn't fire a pull.
+- **Push vs. pull ambiguity is physical:** a real push usually comes back out. The rules decide by which phase has
+  more energy (faster motion gives a stronger, wider shoulder), so users are told "push quickly, return slowly".
+  A balanced in-out is reported as "nothing" rather than guessed. This is where a learned model may help.
+- **Double tap does not add waiting time.** Taps less than 100 ms apart merge into one episode, so push is not
+  delayed waiting for a possible second tap.
