@@ -95,7 +95,7 @@ At least 3 people × 2 rooms × 2 laptops, 6+ sessions. Each session: 60 samples
 
 ## Results
 
-All entries below are **pending real data**. Nothing here has been measured on real hardware yet.
+Gesture metrics below are **pending real data**. The only real-hardware measurement so far is one hardware test (see [Hardware test results](#hardware-test-results)).
 
 | Metric (held-out groups / live) | Target | Learned model | Rule baseline |
 |---|---|---|---|
@@ -110,7 +110,26 @@ All entries below are **pending real data**. Nothing here has been measured on r
 
 | Laptop | Browser | Sample rate | Carrier(s) | Tone SNR | Hardware test | Wave test |
 |---|---|---|---|---|---|---|
-| pending real data | | | | | | |
+| MacBook Air (1 room) | Chrome 157 | 48 kHz | mono 20.5 kHz; stereo 18.5 / 20.5 kHz | 74–88 dB | PASS (9/9 tones) | PASS |
+
+### Hardware test results
+
+**One MacBook Air, one room, one run (18 Dec 2026)**, so this is not a general claim about MacBooks. The raw report is in [results/hardware/](results/hardware/), with the browser's `deviceId` / `groupId` removed. Chrome 157 gave a 48 kHz mic (96 kHz was requested) with echo cancellation, noise suppression and auto-gain all confirmed off. Capture used AudioWorklet.
+
+| Measurement | Result |
+|---|---|
+| Tone strength, 17–21 kHz (9 tones, 500 Hz steps) | **74.4–88.4 dB** SNR, all PASS (≥ 30 dB). Strongest at 17.5 kHz, weakest at 21 kHz. 19–21 kHz: 74.4–78.3 dB |
+| Frequency accuracy | Every tone within ±0.33 FFT bins of where it should be |
+| Chosen mono carrier | **20,500 Hz** (78.3 dB) |
+| Chosen stereo pair | **18,500 Hz left** (81.9 dB) / **20,500 Hz right** (78.3 dB) |
+| Wave test: frames flagged as motion | **66%** while waving vs **12%** while still (mean motion score 90.1 vs 2.7). PASS |
+| Left / right speaker check | Left **65.8 dB**, right **77.2 dB**, both OK. Left is about 11 dB weaker |
+
+What this does and doesn't show:
+- SNR here means "tone vs. background in the neighbouring frequencies, while the room is still". It shows the speaker and mic handle near-ultrasound well on this laptop. It says nothing about gesture accuracy.
+- 12% of frames counted as "moving" while still. That is motion frames, not gestures (gestures also need a full episode shape), but the false-trigger test should watch for it.
+- The weaker left speaker may make swipe detection lopsided. Check this when collecting stereo data.
+- The report doesn't record the laptop model (Chrome reports every Mac as "Intel Mac OS X"); "MacBook Air" comes from the person who ran the test.
 
 ### What the unit tests verify (synthetic signals only)
 

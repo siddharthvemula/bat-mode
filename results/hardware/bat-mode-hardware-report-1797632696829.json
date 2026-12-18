@@ -1,0 +1,195 @@
+{
+  "kind": "bat-mode-hardware-report",
+  "date": "2026-12-18T22:24:56.829Z",
+  "diagnostics": {
+    "contextSampleRate": 48000,
+    "trackSettings": {
+      "autoGainControl": false,
+      "channelCount": 1,
+      "echoCancellation": false,
+      "latency": 0.002666,
+      "noiseSuppression": false,
+      "sampleRate": 48000,
+      "sampleSize": 16,
+      "voiceIsolation": false
+    },
+    "requestedConstraints": {
+      "echoCancellation": false,
+      "noiseSuppression": false,
+      "autoGainControl": false,
+      "voiceIsolation": false,
+      "channelCount": {
+        "ideal": 1
+      },
+      "sampleRate": {
+        "ideal": 96000
+      }
+    },
+    "captureMethod": "audioworklet",
+    "baseLatencyMs": 5.333333333333333,
+    "outputLatencyMs": 0,
+    "fftSize": 4096,
+    "hop": 1024,
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+    "warnings": []
+  },
+  "steps": [
+    {
+      "freq": 17000,
+      "status": "pass",
+      "snrDb": 86.44686620119307,
+      "offsetBins": 0.33333333333325754,
+      "note": "many people can hear this"
+    },
+    {
+      "freq": 17500,
+      "status": "pass",
+      "snrDb": 88.35755220412247,
+      "offsetBins": -0.33333333333325754,
+      "note": "many people can hear this"
+    },
+    {
+      "freq": 18000,
+      "status": "pass",
+      "snrDb": 85.0630668100352,
+      "offsetBins": 0,
+      "note": "some adults may faintly hear it"
+    },
+    {
+      "freq": 18500,
+      "status": "pass",
+      "snrDb": 81.87501660369385,
+      "offsetBins": 0.33333333333325754,
+      "note": "some adults may faintly hear it"
+    },
+    {
+      "freq": 19000,
+      "status": "pass",
+      "snrDb": 77.57893224841833,
+      "offsetBins": -0.33333333333325754,
+      "note": "inaudible to most adults"
+    },
+    {
+      "freq": 19500,
+      "status": "pass",
+      "snrDb": 75.35481271887224,
+      "offsetBins": 0,
+      "note": "inaudible to most adults"
+    },
+    {
+      "freq": 20000,
+      "status": "pass",
+      "snrDb": 76.11486758907968,
+      "offsetBins": 0.33333333333325754,
+      "note": "inaudible to most adults"
+    },
+    {
+      "freq": 20500,
+      "status": "pass",
+      "snrDb": 78.26350633594109,
+      "offsetBins": -0.33333333333325754,
+      "note": "inaudible to most adults"
+    },
+    {
+      "freq": 21000,
+      "status": "pass",
+      "snrDb": 74.39867516706033,
+      "offsetBins": 0,
+      "note": "inaudible to most adults"
+    }
+  ],
+  "verdict": {
+    "supported": true,
+    "mono": {
+      "freq": 20500,
+      "snrDb": 78.26350633594109
+    },
+    "stereo": {
+      "left": 18500,
+      "right": 20500,
+      "leftSnrDb": 81.87501660369385,
+      "rightSnrDb": 78.26350633594109
+    },
+    "warnings": [],
+    "reasons": [],
+    "steps": [
+      {
+        "freq": 17000,
+        "status": "pass",
+        "snrDb": 86.44686620119307,
+        "offsetBins": 0.33333333333325754,
+        "note": "many people can hear this"
+      },
+      {
+        "freq": 17500,
+        "status": "pass",
+        "snrDb": 88.35755220412247,
+        "offsetBins": -0.33333333333325754,
+        "note": "many people can hear this"
+      },
+      {
+        "freq": 18000,
+        "status": "pass",
+        "snrDb": 85.0630668100352,
+        "offsetBins": 0,
+        "note": "some adults may faintly hear it"
+      },
+      {
+        "freq": 18500,
+        "status": "pass",
+        "snrDb": 81.87501660369385,
+        "offsetBins": 0.33333333333325754,
+        "note": "some adults may faintly hear it"
+      },
+      {
+        "freq": 19000,
+        "status": "pass",
+        "snrDb": 77.57893224841833,
+        "offsetBins": -0.33333333333325754,
+        "note": "inaudible to most adults"
+      },
+      {
+        "freq": 19500,
+        "status": "pass",
+        "snrDb": 75.35481271887224,
+        "offsetBins": 0,
+        "note": "inaudible to most adults"
+      },
+      {
+        "freq": 20000,
+        "status": "pass",
+        "snrDb": 76.11486758907968,
+        "offsetBins": 0.33333333333325754,
+        "note": "inaudible to most adults"
+      },
+      {
+        "freq": 20500,
+        "status": "pass",
+        "snrDb": 78.26350633594109,
+        "offsetBins": -0.33333333333325754,
+        "note": "inaudible to most adults"
+      },
+      {
+        "freq": 21000,
+        "status": "pass",
+        "snrDb": 74.39867516706033,
+        "offsetBins": 0,
+        "note": "inaudible to most adults"
+      }
+    ]
+  },
+  "wave": {
+    "pass": true,
+    "stillMovingFraction": 0.11538461538461539,
+    "waveMovingFraction": 0.6631016042780749,
+    "stillMeanScore": 2.6600361603956957,
+    "waveMeanScore": 90.07421178868748,
+    "message": "Hand motion detected in 66% of frames while waving vs 12% while still."
+  },
+  "channels": {
+    "leftSnrDb": 65.83045656595064,
+    "rightSnrDb": 77.23664486725055,
+    "leftOk": true,
+    "rightOk": true
+  }
+}

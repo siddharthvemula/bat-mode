@@ -4,6 +4,8 @@ dist/
 *.log
 # Exported data / results / models (keep the repo small and personal data private)
 bat-mode-*.json
+# ...except hardware-test reports deliberately published as results (device IDs stripped first)
+!/results/hardware/bat-mode-hardware-report-*.json
 /data/
 /exports/
 *.weights.bin
