@@ -2,13 +2,66 @@
 
 Everything else is built, tested (with synthetic signals) and pushed to GitHub. These steps need your hands, ears, eyes or logins.
 
-## 1. First run (10 minutes)
-- [ ] In VS Code: **Terminal → New Terminal**, then run `npm install` (only once), then `npm run dev`.
-- [ ] Open the address it prints (normally http://localhost:5173) in **Chrome**.
-- [ ] **Look at every page** (Live demo incl. the new Desktop control panel, Hardware test, Collect, Train, Evaluate). Claude couldn't open a browser while building
-      this (the browser extension wasn't connected), so layout and visuals have **not been checked by eye**. Note anything
-      broken or ugly.
-- [ ] Without the mic, press keys **1-5** on the demo page: the recipe, slides and timer should react.
+## 1. First run + click through every page (~20 minutes)
+Claude couldn't open a browser while building or reorganising the site (the Chrome extension wasn't connected), so
+**nothing has been checked by eye**. Automated checks confirm every page builds and that each page has every element
+its script needs, but not how it looks. Tick each box; note anything missing, broken, ugly or confusing.
+
+- [ ] In VS Code: **Terminal → New Terminal**, run `npm install` (only once), then `npm run start` (or `npm run dev`).
+- [ ] Open **http://localhost:5173** in **Chrome**.
+
+**Every page**
+- [ ] The header shows **Home · Try it · Control your Mac · How it works** and a smaller dashed **Lab ▾** button on the right.
+- [ ] Clicking **Lab** opens a menu: "For data collection and research", then 1 Setup / Hardware test, 2 Collect data,
+      3 Train, 4 Evaluate. Clicking outside closes it.
+- [ ] The current page is highlighted in the nav (or the Lab button turns purple on Lab pages).
+- [ ] The footer has three short paragraphs: Privacy, Hearing, Open source (GitHub link works).
+
+**Home** (`index.html`)
+- [ ] One headline, one sentence, one big **Try it** button, three numbered cards with icons (speaker → hand → pitch
+      shift), and a privacy line. No other buttons or controls.
+- [ ] **Try it** goes to the Try it page; "How it works →" goes to How it works.
+
+**Try it** (`try.html`)
+- [ ] With no saved setup (first visit, or after clearing site data), a yellow banner says **"First, run the 30-second
+      setup"** with a **Run setup** button that opens the Setup page. After you run Setup (or a successful Start), the banner disappears on reload.
+- [ ] Visible without opening anything: big **Start** button, a status line, "Detected gesture" in large text, the
+      gesture cheat sheet (5 gestures with arrow icons; swipes marked "stereo"), and the **Demo** card with
+      Recipe / Slides / Timer tabs showing one demo at a time.
+- [ ] Press keys **1-5** (without the mic): the gesture name appears and the selected demo reacts.
+- [ ] Click **Start**, allow the mic: Start turns into a red **Stop**, a floating **Tone playing · Stop** pill appears
+      bottom-right, and the status walks through calibration to "Listening". Push: the gesture appears.
+- [ ] Open **Advanced**: tone volume slider, Mono / Stereo two-tone, Recalibrate, Rules / Learned model, Load model
+      files, the live spectrogram (Raw spectrum / Motion only) and velocity chart (both should draw at full width
+      after opening), Confidence/Rule strength bar, "Why" text, Tone info.
+- [ ] Press **Esc**: audio stops, the pill disappears, the button says Start again. Start again, then click **Stop**
+      on the pill: same result.
+
+**Control your Mac** (`mac.html`)
+- [ ] A status line at the top ("Helper: not connected" until step 2 works), then four numbered cards: 1 Start the
+      helper (with `npm run start` and a working **Copy** button), 2 Paste the token, 3 Click Test on one action
+      (10 Test buttons, disabled until connected), 4 Turn it on (**Start listening**, the "Send gestures to my Mac"
+      switch, a large detected gesture, and the "Keep this tab open" note).
+- [ ] Below: "What each gesture does" (5 dropdowns), **Advanced** (typing guard, cooldown, notifications, volume,
+      Mono/Stereo, Recalibrate) and **Event log**.
+- [ ] Full test of the Mac actions: see section 8.
+
+**How it works** (`how.html`)
+- [ ] Five sections render cleanly (no stray `**` or `|` characters): Why touchless control?, The physics step by step
+      (an ordered list 1-6 with the 58 Hz worked example inside item 2), Hardware test results (a table), Limitations,
+      Prior art (the SoundWave citation as a quote). Links open GitHub, and "desktop helper" goes to Control your Mac.
+
+**Lab pages** (`test.html`, `collect.html`, `train.html`, `eval.html`)
+- [ ] Each starts with "LAB · STEP X OF 4", a row Setup → Collect → Train → Evaluate with the current one highlighted,
+      the page title, and one sentence saying what the page is for.
+- [ ] Each still has its sticky bar (Start, volume, status) under the header, and every section it had before:
+      Setup (sweep, results table, wave test, stereo check, report download), Collect (session form, trials,
+      "nothing" recording, export/import), Train (import, split, train, results, save/download), Evaluate (a)-(d) + results.
+
+**Old links and phone**
+- [ ] http://localhost:5173/index.html, /test.html, /collect.html, /train.html and /eval.html all open a page (index = Home).
+- [ ] In Chrome DevTools (Cmd+Option+I) → device toolbar (Cmd+Shift+M) → pick an iPhone and reload: a yellow
+      "Bat Mode is designed for laptops" note appears under the header. Turn the device toolbar off: it's gone after reload.
 
 ## 2. Microphone permission (needs you to click)
 - [ ] When Chrome asks "Use your microphone?", click **Allow**.
@@ -60,8 +113,8 @@ was run while building, so no permission prompts were triggered). Everything bel
 - [ ] If `npm run dev` is running, stop it (click its terminal, **Ctrl+C**), then run `npm run start`.
       (Or keep `npm run dev` and open a second terminal with **Terminal → New Terminal** and run `npm run helper`.)
 - [ ] Find the box in the terminal that says **Your token**, select the 64-character line with the mouse and press **Cmd+C**.
-- [ ] Open http://localhost:5173 (exactly this address; `127.0.0.1:5173` is rejected), scroll to **Desktop control**,
-      paste the token and click **Connect**. The status should say **Helper: connected**.
+- [ ] Open **Control your Mac** (http://localhost:5173/mac.html; exactly `localhost`, as `127.0.0.1:5173` is rejected).
+      In step 2, paste the token and click **Connect**. The status at the top should say **Helper: connected**.
 - [ ] Every time the helper restarts it makes a new token, so paste again (the panel says "token rejected" when you need to).
 
 **macOS permission pop-ups (what to click)**
@@ -87,8 +140,8 @@ macOS gives these permissions to the app the helper runs inside: **Visual Studio
 - [ ] Click each **Test** button: Volume up/down (menu-bar volume moves 10%), Mute, Play/pause and Next/Previous with
       **Spotify** open, then with only **Music** open, then with neither (log: "did nothing (neither Spotify nor Music
       is running)"). Scroll and Slide buttons press keys in the front window, which is this page right after you click.
-- [ ] Click **Start** (top bar), flip **Send gestures to my Mac** ON, and push: the volume should go up and a notification
-      should appear. Swipes need **Stereo two-tone** mode.
+- [ ] In step 4, click **Start listening**, switch on **Send gestures to my Mac**, and push: the volume should go up and a notification
+      should appear. Swipes need **Stereo two-tone** mode (Advanced, on the same page).
 - [ ] **Typing guard:** type in another app and do a push while typing: the log should say **suppressed: typing**.
       Stop typing, wait 2 s, push again: **fired**.
 - [ ] **Own key presses:** map Push to *Scroll down*, then push twice about 1.5 s apart without touching the keyboard.
@@ -107,4 +160,4 @@ macOS gives these permissions to the app the helper runs inside: **Visual Studio
       (GitHub shows your exact noreply address on that page). This only affects future commits.
 - [ ] Try Firefox and Safari and note the results (the hardware test page shows which mic settings each browser actually applied).
 - [ ] Add a Subresource Integrity hash for the TF.js CDN script (`src/gestures/tf-loader.ts`).
-- [ ] Record the demo video: the live spectrogram on the landing page shows the Doppler "plumes" well, especially in "Raw spectrum" mode.
+- [ ] Record the demo video: on **Try it**, open **Advanced**; the live spectrogram shows the Doppler "plumes" well in "Raw spectrum" mode.

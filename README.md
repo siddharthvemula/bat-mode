@@ -64,10 +64,12 @@ flowchart LR
 | `src/eval/*` | Metrics (confusion matrix, macro accuracy/F1, bootstrap CIs, Poisson CIs, latency, range) and reports |
 | `src/viz/*` | Live spectrogram, velocity trace, spectrum plot |
 | `src/desktop/*` | Desktop control: protocol shared with the helper, typing guard + cooldown, helper client, event log |
-| `src/ui/desktop-panel.ts` | The "Desktop control" panel on the Live demo page |
+| `src/ui/desktop-panel.ts` | The Desktop control panel on the Control your Mac page |
+| `src/site/*` | Site map (nav, Lab steps), phone and first-run checks, the small Markdown renderer for How it works |
+| `src/ui/shell.ts` | Shared header/nav, Lab step indicator, footer, Start/Stop control, "tone playing" indicator |
 | `helper/` | Local Mac helper (Node built-ins only): `server.ts` (HTTP on 127.0.0.1), `system.ts` (the only module that runs osascript/ioreg/pgrep), `lib/*` (pure, tested logic) |
 | `scripts/start.ts` | `npm run start`: Vite + helper together |
-| `index.html`, `test.html`, `collect.html`, `train.html`, `eval.html` | The five pages |
+| `index.html`, `try.html`, `mac.html`, `how.html`, `test.html`, `collect.html`, `train.html`, `eval.html` | The eight pages (see [Site map](#site-map)) |
 
 Design choices and the reasons for them are logged in [DECISIONS.md](DECISIONS.md).
 
@@ -82,15 +84,32 @@ npm install        # installs Vite, TypeScript and Vitest (~75 MB)
 npm run dev        # starts a local server; open the URL it prints (http://localhost:5173)
 ```
 
-Click **Start**, allow the microphone, and keep still for a few seconds while it calibrates. On a Mac, if the browser never asks for the mic, enable your browser in **System Settings → Privacy & Security → Microphone**. In Control Center, set **Mic Mode** to *Standard* (Voice Isolation erases the tone).
+Click **Try it**, then **Start**, allow the microphone, and keep still for a few seconds while it calibrates (first time: the "30-second setup" banner links to the hardware test, which saves the best tone for your laptop). On a Mac, if the browser never asks for the mic, enable your browser in **System Settings → Privacy & Security → Microphone**. In Control Center, set **Mic Mode** to *Standard* (Voice Isolation erases the tone).
 
 Other commands: `npm run start` (web app + [desktop helper](#control-your-mac) together), `npm run helper` (helper only), `npm test` (unit tests), `npm run build` (type-check + production build into `dist/`), `npm run preview` (serve the build).
 
-## The workflow
+## Site map
 
-1. **Hardware test** (`test.html`): sweeps 17-21 kHz in 500 Hz steps and gives a PASS/WEAK/FAIL table and a verdict ("supported at X Hz"). Then a wave test checks that your hand's echo shows up, and an optional per-speaker stereo check.
+| Page | File | What it's for |
+|---|---|---|
+| **Home** | `index.html` | The pitch: what Bat Mode is, a 3-step picture of how it works, and a Try it button. No controls. |
+| **Try it** | `try.html` | The live demo: big Start/Stop, the detected gesture, one demo at a time (Recipe / Slides / Timer) and a gesture cheat sheet. Volume, mono/stereo, recalibrate, rules vs learned model, model files, the spectrogram and velocity chart are under **Advanced**. |
+| **Control your Mac** | `mac.html` | Numbered setup for the [desktop helper](#control-your-mac): start it, paste the token, test an action, turn it on. Then the gesture → action mapping, Advanced settings (typing guard, cooldown) and the event log. |
+| **How it works** | `how.html` | Plain-language physics, hardware test results, limitations and prior art. It renders those sections of this README, so the two always match. |
+| **Lab → Setup / Hardware test** (step 1 of 4) | `test.html` | 17-21 kHz sweep, PASS/WEAK/FAIL table, wave test, stereo check; saves the best tone. |
+| **Lab → Collect data** (step 2) | `collect.html` | Guided, labelled gesture recordings for research. |
+| **Lab → Train** (step 3) | `train.html` | Train the CNN in the browser and compare it with the rules on held-out sessions. |
+| **Lab → Evaluate** (step 4) | `eval.html` | False triggers, latency, range and the typing-guard test. |
+
+Every page shares the same header, footer (privacy, hearing note, GitHub link) and, whenever audio is running, a floating **Tone playing · Stop** indicator. **Esc** stops audio on every page. Old links to `index.html`, `test.html`, `collect.html`, `train.html` and `eval.html` still work.
+
+## The Lab workflow (research)
+
+These four pages are under the **Lab** menu, numbered in the order you use them.
+
+1. **Setup / Hardware test** (`test.html`): sweeps 17-21 kHz in 500 Hz steps and gives a PASS/WEAK/FAIL table and a verdict ("supported at X Hz"). Then a wave test checks that your hand's echo shows up, and an optional per-speaker stereo check.
 2. **Collect data** (`collect.html`): guided trials (gesture name → 3-2-1 → 1.6 s recording) in a shuffled, balanced order, plus long "nothing" recordings during normal activity (typing, talking, music, someone walking past). Each sample is a 40-frame × 41-bin excess-dB window per carrier, quantised to 0.2 dB (≈ 2.2 KB mono), with session metadata (person ID, laptop, room, distance). Data stays in IndexedDB until you export JSON.
-3. **Train** (`train.html`): import one or more JSON files. Data is split **by group (person + laptop + room), never by window**, with an independent leakage check. Standardisation uses training statistics only, early stopping and the "nothing" threshold use validation only, and rule thresholds can be tuned on training groups only so the baseline gets a fair fight. Results show both detectors on the **same** test set: per-class recall and precision, macro accuracy and macro-F1, side-by-side confusion matrices, bootstrap CIs and a paired CI of the difference. Leave-one-group-out cross-validation is also available. The model saves to the browser (for the live demo) or as downloadable files.
+3. **Train** (`train.html`): import one or more JSON files. Data is split **by group (person + laptop + room), never by window**, with an independent leakage check. Standardisation uses training statistics only, early stopping and the "nothing" threshold use validation only, and rule thresholds can be tuned on training groups only so the baseline gets a fair fight. Results show both detectors on the **same** test set: per-class recall and precision, macro accuracy and macro-F1, side-by-side confusion matrices, bootstrap CIs and a paired CI of the difference. Leave-one-group-out cross-validation is also available. The model saves to the browser (for Try it → Advanced → Learned model) or as downloadable files.
 4. **Evaluate** (`eval.html`): live false-trigger test, latency test, 10/25/50 cm range test and the desktop-control typing test (guard OFF vs ON), exported as JSON and as a Markdown table for this README.
 
 ### Data collection plan (see [EVAL_PLAN.md](EVAL_PLAN.md) §3)
@@ -118,8 +137,8 @@ notification (toggle on the page).
 **Start it**
 1. `npm run start` (Vite and the helper together). Or keep `npm run dev` running and run `npm run helper` in a second terminal.
 2. The helper prints a **token** (64 letters/digits) in the terminal, inside a box. A new one is made every start.
-3. Open http://localhost:5173, scroll to **Desktop control**, paste the token and click **Connect**. The status turns to "connected".
-4. Click **Start** at the top (sonar on), then flip **Send gestures to my Mac** ON. It always starts OFF.
+3. Open http://localhost:5173/mac.html (**Control your Mac** in the menu). In step 2, paste the token and click **Connect**: the status at the top turns to "connected".
+4. Step 3: click **Test** on one action (try Volume up). Step 4: click **Start listening** (sonar on), then switch on **Send gestures to my Mac**. It always starts OFF.
 5. Keep the tab open (you can switch to other apps). macOS will ask for permissions the first time; see [HUMAN_TODO.md](HUMAN_TODO.md).
 
 **Typing guard.** Before firing anything, the helper asks macOS how long it has been since the last keyboard or
@@ -213,7 +232,7 @@ SoundWave showed that a laptop's own speaker and microphone can sense gestures f
 
 ## Future work
 
-- A desktop helper or Chrome extension so gestures can control any app (media keys, scrolling, slide software), not just this page.
+- Desktop control beyond macOS (a Windows/Linux helper or a Chrome extension); the macOS helper now exists ([Control your Mac](#control-your-mac)).
 - Frequency-modulated or chirped carriers for distance (not only velocity) estimation.
 - User-specific fine-tuning from a few examples; more gestures (circle, hold).
 - High-speed-camera measurement of true end-to-end latency.
