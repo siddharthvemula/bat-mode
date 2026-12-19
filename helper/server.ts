@@ -190,7 +190,7 @@ async function main(): Promise<void> {
     ` Bat Mode helper is running at http://${BIND_HOST}:${helper.port} (this Mac only)`,
     ` Web pages allowed to use it: ${origins.join(', ') || '(none! add one to helper/config.json)'}`,
     '',
-    ' Your token: copy it into "Desktop control" on the Live demo page:',
+    ' Your token: paste it in step 2 of the "Control your Mac" page (http://localhost:5173/mac.html):',
     '',
     `   ${token}`,
     '',

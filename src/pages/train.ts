@@ -322,7 +322,7 @@ $('#save-browser').addEventListener('click', async () => {
   if (!last) return;
   try {
     await saveModelToBrowser(last.model, last.meta);
-    $('#save-status').textContent = `Saved. On the live demo page, choose "Learned model" (${last.meta.mode} mode).`;
+    $('#save-status').textContent = `Saved. On the Try it page, open Advanced and choose "Learned model" (${last.meta.mode} mode).`;
   } catch (err) {
     $('#save-status').textContent = err instanceof Error ? err.message : String(err);
   }

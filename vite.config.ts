@@ -10,6 +10,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
+        try: 'try.html',
+        mac: 'mac.html',
+        how: 'how.html',
         test: 'test.html',
         collect: 'collect.html',
         train: 'train.html',

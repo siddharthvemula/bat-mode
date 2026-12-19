@@ -1,4 +1,4 @@
-/** Landing page + live demo. */
+/** Try it: the live demo (simplified view; technical controls live in the Advanced panel). */
 
 import { ActionDispatcher, GESTURE_LABELS, describeMapping, type DemoTarget } from '../actions';
 import { DEFAULT_VOLUME } from '../audio/engine';
@@ -8,11 +8,13 @@ import { LiveSession, type LiveGesture } from '../live';
 import { loadModelFromBrowser, loadModelFromFiles, makeModelClassifier, modelCompatibility, type ModelMeta } from '../gestures/model';
 import type { Tf } from '../gestures/tf-loader';
 import { RecipeDemo, SlidesDemo, TimerDemo } from '../ui/demos';
-import { mountDesktopPanel } from '../ui/desktop-panel';
 import { $, createControlBar, escapeHtml, mountFooter, mountHeader } from '../ui/shell';
 import { Spectrogram, VelocityTrace } from '../viz/spectrogram';
+import { loadCalibration } from '../calibration';
+import { setupState } from '../site/checks';
+import { SETUP_HREF } from '../site/pages';
 
-mountHeader('demo');
+mountHeader('try');
 mountFooter();
 
 const session = new LiveSession();
@@ -52,8 +54,29 @@ document.querySelectorAll<HTMLButtonElement>('#display-seg button').forEach((b) 
   }),
 );
 
-// --- Control bar: Start / Stop / volume / mode -------------------------------
+// --- First-run check: point new visitors to the 30-second setup instead of failing silently ---
+const firstRun = $('#first-run');
+function showFirstRun(): void {
+  const state = setupState(loadCalibration());
+  if (state === 'ok') { firstRun.innerHTML = ''; return; }
+  const why = state === 'unsupported'
+    ? 'The last setup found no working tone on this laptop. Check your volume and headphones, then run it again.'
+    : state === 'stale'
+      ? 'Your saved setup is more than 60 days old.'
+      : 'It checks that your speaker and microphone can do sonar, and picks the best tone for this laptop.';
+  firstRun.innerHTML = `<div class="notice warn row" style="justify-content:space-between">
+    <div><strong>First, run the 30-second setup.</strong> ${escapeHtml(why)}
+    <span class="muted">(Or just press Start: Bat Mode will do a quick 6-second check.)</span></div>
+    <a class="btn small" href="${SETUP_HREF}">Run setup</a></div>`;
+}
+showFirstRun();
+
+// --- Control: big Start / Stop; volume, mode, recalibrate and detector go in Advanced --------
 const bar = createControlBar({
+  layout: 'hero',
+  mount: $('#try-start'),
+  volumeMount: $('#adv-controls'),
+  extrasMount: $('#adv-controls'),
   initialVolume: DEFAULT_VOLUME,
   onVolume: (v) => session.setVolume(v),
   async onStart() {
@@ -85,6 +108,7 @@ async function calibrateAndRun(force: boolean): Promise<void> {
       },
     });
     if (!session.running) return;
+    showFirstRun();
     if (!verdict.supported) {
       banner.innerHTML = `<div class="notice bad"><strong>Bat Mode could not find a working tone on this hardware.</strong>
         <ul>${verdict.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
@@ -234,12 +258,8 @@ function showGesture(label: GestureLabel, confidence: number | null, reason: str
   while (historyEl.children.length > 6) historyEl.lastElementChild?.remove();
 }
 
-// Desktop control: sonar gestures can also drive the Mac through the local helper (off by default).
-const desktop = mountDesktopPanel($('#desktop-control'), session);
-
 session.onGesture((g: LiveGesture) => {
   dispatcher.dispatch(g.label);
-  desktop.handleGesture(g.label); // keyboard-simulated gestures (below) are never sent to the Mac
   const latency = performance.now() - g.energyEndWallMs;
   trace.mark(GESTURE_LABELS[g.label]);
   showGesture(g.label, g.confidence, g.reason, latency, g.detector);

@@ -9,7 +9,7 @@
     <main>
       <section class="hero">
         <h1>Evaluate</h1>
-        <p class="lede">Measure the things that matter in real use: false triggers during normal activity, how fast gestures fire, which hand distances work, and whether the desktop-control typing guard stops typing from triggering actions. The targets come from <a href="https://github.com/siddharthvemula/bat-mode/blob/main/EVAL_PLAN.md">EVAL_PLAN.md</a>, which was written before any data existed.</p>
+        <p class="muted">The pass/fail targets come from <a href="https://github.com/siddharthvemula/bat-mode/blob/main/EVAL_PLAN.md">EVAL_PLAN.md</a>, which was written before any data existed.</p>
       </section>
 
       <section class="card">
@@ -64,7 +64,7 @@
       <section class="card" style="margin-top:1rem">
         <h2>(d) Typing false-trigger test (desktop control)</h2>
         <p>Type normally for N minutes <strong>without doing any gestures</strong>. Every gesture the sonar detects is recorded with how long it had been since your last key press or trackpad movement. The same recording is then counted twice: with the <strong>typing guard OFF</strong> (every detection would have fired a Mac action) and <strong>ON</strong> (detections within the guard time of typing are ignored). The cooldown applies in both.</p>
-        <p class="muted">With the helper running and its token saved on the Live demo page, the typing time comes from macOS, so you can type in any app (switch away; keep this tab open). Without the helper, only typing in the box below is seen.</p>
+        <p class="muted">With the helper running and its token saved on the <a href="./mac.html">Control your Mac</a> page, the typing time comes from macOS, so you can type in any app (switch away; keep this tab open). Without the helper, only typing in the box below is seen.</p>
         <div class="row">
           <label class="field">Minutes<input type="number" id="tg-minutes" value="10" min="1" max="120" style="width:6rem" /></label>
           <label class="field">Typing guard (ms)<input type="number" id="tg-guard" value="1200" min="100" max="10000" step="100" style="width:7rem" /></label>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Control your Mac · Bat Mode</title>
+    <meta name="description" content="Use Bat Mode gestures to change the volume, play or pause music, scroll and change slides in any app on your Mac." />
+  </head>
+  <body>
+    <main>
+      <section class="page-head">
+        <h1>Control your Mac</h1>
+        <p class="lede">Use gestures to change the volume, play or pause music, scroll, or change slides in any app. macOS only. A small helper program on this laptop does the actions; it only ever receives gesture names, never audio.</p>
+      </section>
+
+      <section class="card conn" aria-label="Helper connection">
+        <div class="status" id="dc-status"><span class="dot"></span><span id="dc-status-text">Helper: not connected</span></div>
+      </section>
+
+      <section class="card step-card">
+        <div class="step-num">1</div>
+        <div>
+          <h2>Start the helper</h2>
+          <p>In VS Code, open <strong>Terminal → New Terminal</strong> (in the <code>bat-mode</code> folder) and run:</p>
+          <div class="row"><span class="cmd">npm run start</span><button class="small" id="mac-copy" type="button">Copy</button></div>
+          <p class="muted" style="margin-top:0.6rem">This starts this website and the helper together, and the helper prints a <strong>token</strong> in a box. If <code>npm run dev</code> is already running, run <code>npm run helper</code> in a second terminal instead.</p>
+        </div>
+      </section>
+
+      <section class="card step-card">
+        <div class="step-num">2</div>
+        <div>
+          <h2>Paste the token</h2>
+          <div class="row" style="align-items:flex-end">
+            <label class="field" style="flex:1;min-width:16rem">Token from the terminal (64 letters and digits)
+              <input type="text" id="dc-token" autocomplete="off" spellcheck="false" placeholder="paste the token here" style="font-family:var(--mono);-webkit-text-security:disc" />
+            </label>
+            <button id="dc-connect" class="primary">Connect</button>
+            <button id="dc-forget" class="small" title="Remove the saved token from this browser">Forget</button>
+          </div>
+          <p class="muted" style="margin:0.6rem 0 0">The helper makes a new token every time it starts, so paste the new one after a restart. The status at the top turns green when it’s connected.</p>
+        </div>
+      </section>
+
+      <section class="card step-card">
+        <div class="step-num">3</div>
+        <div>
+          <h2>Click Test on one action</h2>
+          <p class="muted">Try <em>Volume up</em> first. The first scroll, slide or music test may make macOS ask for permission: allow it (details in the project’s HUMAN_TODO.md).</p>
+          <div class="row" id="dc-tests" style="gap:0.4rem"></div>
+        </div>
+      </section>
+
+      <section class="card step-card">
+        <div class="step-num">4</div>
+        <div>
+          <h2>Turn it on</h2>
+          <p class="muted">Click <strong>Start listening</strong> (turns on the sonar), then switch on <strong>Send gestures to my Mac</strong>.</p>
+          <div class="grid two" style="align-items:start">
+            <div>
+              <div id="mac-start"></div>
+              <div id="cal-banner"></div>
+              <label class="row" style="gap:0.5rem;margin-top:0.9rem;cursor:pointer;font-size:1.05rem"><input type="checkbox" id="dc-enabled" disabled style="width:1.2rem;height:1.2rem" /> <strong>Send gestures to my Mac</strong></label>
+            </div>
+            <div>
+              <div class="muted">Detected gesture</div>
+              <div class="big-label" id="gesture-label" aria-live="polite">–</div>
+            </div>
+          </div>
+          <div class="notice warn"><strong>Keep this tab open; you can switch to other apps.</strong> Chrome keeps a tab running while it plays sound, so keep the tone volume above 0. Swipes need Stereo mode (Advanced).</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>What each gesture does</h2>
+        <table>
+          <thead><tr><th>Gesture</th><th>Mac action</th></tr></thead>
+          <tbody id="dc-mapping"></tbody>
+        </table>
+      </section>
+
+      <details class="card advanced">
+        <summary>Advanced: typing guard, cooldown, notifications, sonar settings</summary>
+        <div class="advanced-body">
+          <div class="row">
+            <label class="field">Typing guard (ms)<input type="number" id="dc-guard" min="0" max="10000" step="100" style="width:7rem" disabled /></label>
+            <label class="field">Cooldown (ms)<input type="number" id="dc-cooldown" min="0" max="10000" step="100" style="width:7rem" disabled /></label>
+            <label class="row" style="gap:0.4rem;margin-top:1.2rem"><input type="checkbox" id="dc-notify" disabled /> macOS notification for each action</label>
+          </div>
+          <p class="muted" style="margin:0">Typing guard: gestures within this many ms of your last key press or trackpad movement are ignored, so typing can’t trigger actions (0 = off). Cooldown: the minimum time between two actions.</p>
+          <div class="row" id="mac-adv-controls"></div>
+          <div id="carrier-info" class="mono muted" style="font-size:0.9rem;white-space:pre-line">Sonar not running</div>
+        </div>
+      </details>
+
+      <section class="card">
+        <h2>Event log</h2>
+        <p class="muted" style="margin:0">The last 10 things that happened: fired, suppressed (typing or cooldown), rejected or failed.</p>
+        <ol id="dc-log" class="log" style="list-style:none;margin:0.5rem 0 0;max-height:none"></ol>
+      </section>
+    </main>
+    <script type="module" src="/src/pages/mac.ts"></script>
+  </body>
+</html>

@@ -1,7 +1,6 @@
 /**
- * "Desktop control" panel on the Live demo page: connect to the local helper,
+ * Desktop control (the Control your Mac page): connect to the local helper,
  * choose what each gesture does on the Mac, test actions, and see what happened.
- * The in-page demos keep working; this only adds a second consumer of gestures.
  */
 
 import { safeGetJSON, safeRemove, safeSetJSON } from '../data/safe-storage';
@@ -24,50 +23,12 @@ export interface DesktopPanel {
   handleGesture(label: GestureLabel): void;
 }
 
-export function mountDesktopPanel(root: HTMLElement, session: LiveSession): DesktopPanel {
-  root.innerHTML = `
-    <div class="row" style="justify-content:space-between">
-      <h2 style="margin:0">Desktop control <span class="muted" style="font-size:0.9rem;font-weight:400">(macOS)</span></h2>
-      <label class="row" style="gap:0.4rem;cursor:pointer"><input type="checkbox" id="dc-enabled" disabled /> <strong>Send gestures to my Mac</strong></label>
-    </div>
-    <p class="muted" style="margin-top:0.4rem">Gestures can also control your Mac (volume, music, scrolling, slides) through a small helper program that runs on this laptop only.
-      Start it with <code>npm run start</code> (or <code>npm run helper</code> in a second terminal), paste the token it prints, then turn the switch on.
-      A <strong>typing guard</strong> ignores gestures for a moment after you use the keyboard or trackpad, so typing can't trigger actions.
-      Only gesture names (like "push") are sent to the helper; audio never leaves this tab.</p>
-    <div class="notice warn"><strong>Keep this tab open; you can switch to other apps.</strong> Chrome keeps a tab running while it plays sound, so keep the tone volume above 0. Swipes need Stereo two-tone mode.</div>
-    <div class="grid two">
-      <div style="display:flex;flex-direction:column;gap:0.7rem">
-        <div class="status" id="dc-status"><span class="dot"></span><span id="dc-status-text">Helper: not connected</span></div>
-        <div class="row" style="align-items:flex-end">
-          <label class="field" style="flex:1;min-width:14rem">Helper token
-            <input type="text" id="dc-token" autocomplete="off" spellcheck="false" placeholder="paste the 64-character token from the terminal" style="font-family:var(--mono);-webkit-text-security:disc" />
-          </label>
-          <button id="dc-connect">Connect</button>
-          <button id="dc-forget" class="small" title="Remove the saved token from this browser">Forget</button>
-        </div>
-        <div class="row">
-          <label class="field">Typing guard (ms)<input type="number" id="dc-guard" min="0" max="${MAX_SETTING_MS}" step="100" style="width:7rem" disabled /></label>
-          <label class="field">Cooldown (ms)<input type="number" id="dc-cooldown" min="0" max="${MAX_SETTING_MS}" step="100" style="width:7rem" disabled /></label>
-          <label class="row" style="gap:0.4rem;margin-top:1.2rem"><input type="checkbox" id="dc-notify" disabled /> macOS notification per action</label>
-        </div>
-        <p class="muted" style="font-size:0.85rem;margin:0">Typing guard: gestures within this many ms of your last key press or trackpad movement are ignored (0 = off). Cooldown: minimum time between two actions.</p>
-      </div>
-      <div>
-        <table class="dc-map" style="width:100%;border-collapse:collapse">
-          <thead><tr><th style="text-align:left">Gesture</th><th style="text-align:left">Mac action</th></tr></thead>
-          <tbody id="dc-mapping"></tbody>
-        </table>
-      </div>
-    </div>
-    <div style="margin-top:0.8rem">
-      <div class="muted" style="font-size:0.85rem;margin-bottom:0.3rem">Test an action (skips the typing guard; the first key-press or music test may trigger a macOS permission prompt)</div>
-      <div class="row" id="dc-tests" style="gap:0.4rem"></div>
-    </div>
-    <div style="margin-top:0.8rem">
-      <div class="muted" style="font-size:0.85rem">Last 10 events</div>
-      <ol id="dc-log" class="log" style="list-style:none;margin:0.3rem 0 0;max-height:none"></ol>
-    </div>`;
-
+/**
+ * Binds to the elements on the Control your Mac page (mac.html): #dc-status, #dc-token,
+ * #dc-connect, #dc-forget, #dc-tests, #dc-enabled, #dc-mapping, #dc-guard, #dc-cooldown,
+ * #dc-notify and #dc-log. Only the mapping rows and test buttons are generated here.
+ */
+export function mountDesktopPanel(session: LiveSession, root: ParentNode = document): DesktopPanel {
   const enabledBox = $('#dc-enabled', root) as HTMLInputElement;
   const statusEl = $('#dc-status', root);
   const statusText = $('#dc-status-text', root);
@@ -97,12 +58,12 @@ export function mountDesktopPanel(root: HTMLElement, session: LiveSession): Desk
   // --- mapping table + test buttons ------------------------------------------------
   const actionOptions = (['none', ...MAC_ACTIONS] as MacAction[]).map((a) => `<option value="${a}">${escapeHtml(MAC_ACTION_LABELS[a])}</option>`).join('');
   mappingBody.innerHTML = CONTROL_GESTURES.map((g) => `
-    <tr><td style="padding:0.25rem 0.5rem 0.25rem 0">${escapeHtml(GESTURE_LABELS[g])}${g.startsWith('swipe') ? ' <span class="muted" style="font-size:0.8rem">(stereo)</span>' : ''}</td>
-    <td><select data-gesture="${g}" disabled style="width:100%">${actionOptions}</select></td></tr>`).join('');
+    <tr><td>${escapeHtml(GESTURE_LABELS[g])}${g.startsWith('swipe') ? ' <span class="muted" style="font-size:0.8rem">(stereo mode)</span>' : ''}</td>
+    <td><select data-gesture="${g}" disabled style="width:100%" aria-label="Mac action for ${escapeHtml(GESTURE_LABELS[g])}">${actionOptions}</select></td></tr>`).join('');
   const selects = Array.from(mappingBody.querySelectorAll<HTMLSelectElement>('select'));
 
   const testsEl = $('#dc-tests', root);
-  testsEl.innerHTML = MAC_ACTIONS.map((a) => `<button class="small" data-test="${a}" disabled>${escapeHtml(MAC_ACTION_LABELS[a].replace(/ \(.*\)$/, ''))}</button>`).join('');
+  testsEl.innerHTML = MAC_ACTIONS.map((a) => `<button class="small" data-test="${a}" disabled>Test: ${escapeHtml(MAC_ACTION_LABELS[a].replace(/ \(.*\)$/, ''))}</button>`).join('');
   const testButtons = Array.from(testsEl.querySelectorAll<HTMLButtonElement>('button'));
   testButtons.forEach((b) => b.addEventListener('click', async () => {
     const action = b.dataset.test as (typeof MAC_ACTIONS)[number];

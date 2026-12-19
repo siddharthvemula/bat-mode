@@ -270,3 +270,38 @@ local helper. The browser sonar and gesture detection are unchanged; only what h
   behaviour, so the difference is due to the guard alone. Idle time comes from the helper's `dryRun` (macOS
   HIDIdleTime, never fires an action) when connected, else from in-page key/mouse events (labelled in the report).
   Results saved before this test existed load fine (`typingGuard` is optional).
+
+## Site reorganisation (layout and UI only)
+
+- **New structure:** Home (`index.html`, pitch only), Try it (`try.html`), Control your Mac (`mac.html`),
+  How it works (`how.html`), plus a secondary **Lab** menu: Setup / Hardware test (`test.html`, step 1), Collect
+  data (2), Train (3), Evaluate (4). The site map lives in one place, `src/site/pages.ts`, which drives the nav,
+  the Lab menu and the "Step X of 4" indicator.
+- **Old URLs:** all five old files are still real pages. `index.html` became Home (it used to be the live demo), so an
+  old link to `index.html` lands on Home, one click from Try it. That's preferable to a redirect because the root
+  URL should be the pitch. The other four keep their file names and content.
+- **No detection/model/helper/eval logic changed.** Page scripts were rearranged, not rewritten:
+  `src/pages/demo.ts` was `git mv`'d to `src/pages/try.ts`, and the only changes are where its controls are mounted,
+  plus the first-run banner. The Desktop control panel (`src/ui/desktop-panel.ts`) now binds to elements in
+  `mac.html` instead of generating one block; its logic is unchanged. The only helper change is one printed sentence
+  in the startup banner (it named the old "Live demo page"). All 222 earlier tests pass unchanged.
+- **Mac control runs on its own page.** The Control your Mac page has its own Start listening button and sonar
+  session (same `LiveSession`), so the numbered setup works top to bottom on one page. Gestures on Try it drive only
+  the in-page demos, which keeps Try it simple. Previously, the panel lived on the demo page and both happened at once.
+- **One control component, two layouts.** `createControlBar` gained a `hero` layout (one large Start/Stop button
+  and a status line, with the volume slider and extra controls mounted elsewhere, e.g. inside Advanced). Lab pages
+  keep the sticky bar. In both layouts, only one of Start/Stop is visible at a time (one primary action). While audio
+  runs, a floating "Tone playing · Stop" pill appears (every page that can play audio). Esc and leaving the page
+  still stop audio. Home and How it works never start audio, so they don't need it.
+- **First-run check** (`setupState` in `src/site/checks.ts`): if no saved calibration exists, the last one was
+  unsupported, or it's over 60 days old, Try it shows "First, run the 30-second setup" linking to the Setup page.
+  Start still works without it (it falls back to the existing 6-second quick calibration).
+- **How it works renders README.md itself** (Vite `?raw` import + a ~100-line tested Markdown renderer in
+  `src/site/markdown.ts`, no dependency). Sections: The problem, How it works, Hardware test results, Limitations,
+  Prior art. Editing the README updates the page; a test fails if those headings disappear.
+- **Phone note:** shown when the user agent is a phone, or when the screen is touch-only (coarse pointer, no hover)
+  and narrower than 900 px. Narrow laptop windows and touchscreen laptops don't trigger it.
+- **No browser was available to check the layout by eye** (the Chrome extension wasn't connected). Instead,
+  `tests/site-wiring.test.ts` statically checks that every element ID each page script looks up exists in that page,
+  that each page loads its own script and mounts the right header, and that the Advanced panels contain the
+  technical controls. Visual checks are in HUMAN_TODO.

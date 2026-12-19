@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Try it · Bat Mode</title>
+    <meta name="description" content="Try Bat Mode: control a recipe, slides or a timer with hand gestures in the air, using your laptop's speaker and mic as sonar." />
+  </head>
+  <body>
+    <main>
+      <section class="page-head">
+        <h1>Try it</h1>
+        <p class="lede">Press Start, hold your hand 15-30 cm in front of the screen, and push it toward the screen.</p>
+        <p class="muted">Unplug headphones, set your laptop volume to about half, and allow the microphone when Chrome asks.</p>
+      </section>
+
+      <div id="first-run"></div>
+
+      <section class="card try-main" aria-label="Live gesture demo">
+        <div>
+          <div id="try-start"></div>
+          <div id="cal-banner"></div>
+          <div class="gesture-readout">
+            <div class="muted">Detected gesture</div>
+            <div class="big-label" id="gesture-label" aria-live="polite">–</div>
+            <ol id="gesture-history" class="history" aria-label="Recent gestures"></ol>
+          </div>
+        </div>
+        <div>
+          <h2>Gestures</h2>
+          <ul class="cheats">
+            <li>
+              <svg viewBox="0 0 44 32" aria-hidden="true"><path d="M4 4h36" stroke="#9aa5c0" stroke-width="2.5" stroke-linecap="round" /><path d="M22 28V11m-6 6 6-6 6 6" fill="none" stroke="#5eead4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <div><strong>Push</strong><br /><span class="muted">move your hand quickly toward the screen</span></div>
+            </li>
+            <li>
+              <svg viewBox="0 0 44 32" aria-hidden="true"><path d="M4 4h36" stroke="#9aa5c0" stroke-width="2.5" stroke-linecap="round" /><path d="M22 10v17m-6-6 6 6 6-6" fill="none" stroke="#5eead4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <div><strong>Pull</strong><br /><span class="muted">start close, move quickly away</span></div>
+            </li>
+            <li>
+              <svg viewBox="0 0 44 32" aria-hidden="true"><path d="M4 4h36" stroke="#9aa5c0" stroke-width="2.5" stroke-linecap="round" /><path d="M15 26V12m-5 5 5-5 5 5M29 26V12m-5 5 5-5 5 5" fill="none" stroke="#5eead4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <div><strong>Double tap</strong><br /><span class="muted">two quick taps in the air</span></div>
+            </li>
+            <li>
+              <svg viewBox="0 0 44 32" aria-hidden="true"><path d="M38 16H8m6-6-6 6 6 6" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <div><strong>Swipe left</strong> <span class="stereo">stereo</span><br /><span class="muted">sweep right-to-left across the keyboard</span></div>
+            </li>
+            <li>
+              <svg viewBox="0 0 44 32" aria-hidden="true"><path d="M6 16h30m-6-6 6 6-6 6" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <div><strong>Swipe right</strong> <span class="stereo">stereo</span><br /><span class="muted">sweep left-to-right across the keyboard</span></div>
+            </li>
+          </ul>
+          <p class="muted" style="margin-top:0.6rem;font-size:0.9rem">Swipes need <em>Stereo</em> mode (Advanced, below). No mic? Press <span class="kbd">1</span>-<span class="kbd">5</span> to fake a gesture.</p>
+        </div>
+      </section>
+
+      <section class="card" id="demos">
+        <div class="demo-head">
+          <h2 style="margin:0">Demo</h2>
+          <div class="seg" id="target-seg" role="group" aria-label="Which demo gestures control">
+            <button data-target="recipe" class="on">Recipe</button><button data-target="slides">Slides</button><button data-target="timer">Timer</button>
+          </div>
+        </div>
+        <p class="muted" style="margin:0.5rem 0 0.8rem"><span id="mapping"></span></p>
+        <div data-panel="recipe" id="recipe"></div>
+        <div data-panel="slides" id="slides" class="hidden"></div>
+        <div data-panel="timer" id="timer" class="hidden"></div>
+      </section>
+
+      <details class="card advanced" id="advanced">
+        <summary>Advanced: volume, mono/stereo, detector, live sonar charts</summary>
+        <div class="advanced-body">
+          <div class="row" id="adv-controls"></div>
+          <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(240px,1fr)">
+            <div>
+              <div class="row" style="justify-content:space-between;margin-bottom:0.5rem">
+                <h3 style="margin:0">Live sonar</h3>
+                <div class="seg" id="display-seg" role="group" aria-label="Spectrogram display">
+                  <button data-display="raw" class="on">Raw spectrum</button><button data-display="motion">Motion only</button>
+                </div>
+              </div>
+              <canvas id="spectrogram" aria-label="Live spectrogram around the carrier tone"></canvas>
+              <p class="muted" style="margin:0.6rem 0 0.3rem;font-size:0.9rem">Hand velocity (m/s), from the Doppler shift</p>
+              <canvas id="velocity" aria-label="Live hand velocity trace"></canvas>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.8rem">
+              <div>
+                <div class="row" style="justify-content:space-between;font-size:0.9rem"><span class="muted" id="conf-name">Confidence</span><span id="conf-val">–</span></div>
+                <div class="meter"><div id="conf-bar"></div></div>
+              </div>
+              <div>
+                <div class="muted" style="font-size:0.85rem">Why (rule strength, energy ratios)</div>
+                <div id="gesture-reason" style="font-size:0.9rem;min-height:2.6em"></div>
+              </div>
+              <div>
+                <div class="muted" style="font-size:0.85rem">Tone</div>
+                <div id="carrier-info" class="mono" style="font-size:0.9rem;white-space:pre-line">not running</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <p class="muted">Want gestures to control your whole Mac (volume, music, slides)? <a href="./mac.html">Control your Mac →</a></p>
+    </main>
+    <script type="module" src="/src/pages/try.ts"></script>
+  </body>
+</html>

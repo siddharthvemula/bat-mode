@@ -115,7 +115,7 @@ function showVerdict(v: CalibrationVerdict): void {
       <div class="notice good"><strong>Your laptop supports Bat Mode at ${v.mono.freq.toLocaleString()} Hz</strong>
       (tone strength ${v.mono.snrDb.toFixed(1)} dB).
       ${v.stereo ? `<br/>Stereo two-tone pair: ${v.stereo.left.toLocaleString()} Hz (left) + ${v.stereo.right.toLocaleString()} Hz (right).` : ''}
-      <br/>This choice is saved in this browser and used automatically by the live demo.</div>
+      <br/>This choice is saved in this browser and used automatically by Try it and Control your Mac.</div>
       ${v.warnings.map((w) => `<div class="notice warn">${escapeHtml(w)}</div>`).join('')}`;
   } else {
     verdictEl.innerHTML = `
